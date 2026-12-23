@@ -181,7 +181,10 @@
   .reaction-chip.mine{border-color:var(--accent);background:rgba(255,179,64,.16)}
   .msg-actions{position:absolute;top:-16px;left:6px;max-width:min(340px,calc(100vw - 84px));display:none;flex-wrap:wrap;gap:1px;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:2px;box-shadow:0 8px 22px rgba(0,0,0,.4);z-index:3}
   .msg-row.me .msg-actions{left:auto;right:6px}
-  .msg-row:hover .msg-actions,.msg-row:focus-within .msg-actions,.msg-row.show-actions .msg-actions{display:flex}
+  .msg-row.show-actions .msg-actions{display:flex}
+  @media (hover:hover) and (pointer:fine){
+    .msg-row:hover .msg-actions,.msg-row:focus-within .msg-actions{display:flex}
+  }
   .msg-actions button{background:none;border:0;color:var(--muted);font-size:12px;padding:6px 8px;border-radius:999px;display:inline-flex;align-items:center;gap:4px;min-height:32px}
   .msg-actions button svg{width:14px;height:14px;flex:none}
   .msg-actions button:hover{background:rgba(13,17,25,.55);color:var(--text)}
@@ -1096,7 +1099,12 @@ $("messages").addEventListener("click", async (e) => {
     return;
   }
   const row = e.target.closest("[data-id]");
-  if (!row) return;
+  if (!row) {
+    document.querySelectorAll(".msg-row.show-actions").forEach((el) => el.classList.remove("show-actions"));
+    document.querySelectorAll(".reaction-picker.open").forEach((el) => el.classList.remove("open"));
+    if (document.activeElement?.blur) document.activeElement.blur();
+    return;
+  }
   const id = Number(row.dataset.id);
   const m = messagesById.get(id);
   if (!m) return;
@@ -1107,6 +1115,10 @@ $("messages").addEventListener("click", async (e) => {
     const wasOpen = row.classList.contains("show-actions");
     document.querySelectorAll(".msg-row.show-actions").forEach((el) => el.classList.remove("show-actions"));
     if (!wasOpen) row.classList.add("show-actions");
+    else {
+      row.querySelector(".reaction-picker.open")?.classList.remove("open");
+      if (document.activeElement?.blur) document.activeElement.blur();
+    }
     return;
   }
   try {
