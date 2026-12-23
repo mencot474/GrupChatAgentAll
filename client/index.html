@@ -103,11 +103,18 @@
   .btn-ghost{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:11px;padding:9px}
   .btn-ghost:hover{border-color:var(--accent)}
 
-  main{display:flex;flex-direction:column;min-width:0;min-height:0;max-width:100%;overflow:hidden}
+  main{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;max-width:100%;overflow:hidden}
   .chat-head{padding:13px 20px;border-bottom:1px solid var(--line);background:rgba(17,21,31,.85);backdrop-filter:blur(8px);display:flex;align-items:center;gap:12px}
   .chat-head h2{margin:0;font-size:17px;letter-spacing:-.01em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #menuBtn{display:none;background:none;border:0;color:var(--text);border-radius:999px;padding:9px;margin-left:-6px}
   #messages{flex:1;overflow-y:auto;overflow-x:hidden;overflow-x:clip;padding:16px 18px;display:flex;flex-direction:column;gap:8px;min-width:0;max-width:100%;touch-action:pan-y;overscroll-behavior-x:none}
+  /* Tombol melayang ke chat terbaru: muncul saat posisi scroll jauh dari
+     bawah (permintaan Ridlo, jangan scroll panjang manual). */
+  #latestBtn{position:absolute;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:5;display:none;align-items:center;gap:6px;background:var(--accent);color:#171106;border:0;border-radius:999px;padding:10px 16px;font-size:13.5px;font-weight:800;box-shadow:0 8px 24px rgba(0,0,0,.45);cursor:pointer;min-height:44px}
+  #latestBtn.show{display:inline-flex}
+  #latestBtn svg{width:15px;height:15px}
+  #latestCount{display:none;background:#171106;color:var(--accent);border-radius:999px;min-width:20px;height:20px;place-items:center;padding:0 6px;font-size:11px}
+  #latestCount.show{display:grid}
   @keyframes msgIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
   .msg-row{display:flex;gap:9px;align-items:flex-start;min-width:0;max-width:100%;content-visibility:auto;contain-intrinsic-size:auto 72px}
   .msg-row.fresh{animation:msgIn .22s ease both}
@@ -371,6 +378,7 @@
       </div>
 
       <div id="messages" aria-live="polite"></div>
+      <button id="latestBtn" type="button" aria-label="Lompat ke pesan terbaru"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16"/><path d="m5 13 7 7 7-7"/></svg>Terbaru<span id="latestCount"></span></button>
 
       <div id="tasksView">
         <form class="task-form" id="taskForm">
@@ -588,9 +596,30 @@ let stickBottomUntil = 0; // gambar lampiran yang baru termuat jangan menggeser 
 function scrollMessagesToBottom() {
   stickBottomUntil = Date.now() + 2500;
   const box = $("messages");
-  const go = () => { box.scrollTop = box.scrollHeight; };
+  const go = () => { box.scrollTop = box.scrollHeight; updateLatestBtn(); };
   go();
   requestAnimationFrame(() => { go(); requestAnimationFrame(go); });
+  // Tinggi baris (content-visibility/avatar/gambar) bisa berubah sesudah
+  // render awal dan menggeser posisi dari bawah; kunci ulang selama jendela
+  // tempel, kecuali Ridlo sudah menyentuh/scroll manual (stick dibatalkan).
+  for (const t of [250, 700, 1500]) {
+    setTimeout(() => { if (Date.now() <= stickBottomUntil) go(); }, t);
+  }
+}
+// Tombol "Terbaru": tampil bila jarak ke bawah > 320px; badge menghitung
+// pesan baru yang masuk selagi Ridlo membaca riwayat di atas.
+let unseenBelow = 0;
+function updateLatestBtn() {
+  const box = $("messages");
+  const btn = $("latestBtn");
+  if (!box || !btn) return;
+  const distance = box.scrollHeight - box.scrollTop - box.clientHeight;
+  const show = activeChannel !== "tasks" && (viewMode === "around" || distance > 320);
+  btn.classList.toggle("show", show);
+  if (viewMode === "normal" && distance <= 220) unseenBelow = 0;
+  const badge = $("latestCount");
+  badge.textContent = unseenBelow > 99 ? "99+" : String(unseenBelow);
+  badge.classList.toggle("show", show && unseenBelow > 0);
 }
 function restoreChannelCache(channel) {
   const c = channelCache.get(channel);
@@ -974,13 +1003,17 @@ async function loadMessages(initial = false, full = false) {
     scrollMessagesToBottom();
   } else if (added && nearBottom) {
     scrollMessagesToBottom();
+  } else if (added && !initial) {
+    unseenBelow += added;
   }
+  updateLatestBtn();
   markRead(channel, lastIdByChannel[channel] || 0);
   if (!document.hidden && unreadByChannel[channel]?.unread) {
     unreadByChannel[channel] = { unread: 0, mentions: 0 };
     renderChannels();
   }
   snapshotChannel(channel);
+  updateLatestBtn();
 }
 
 // Lompat ke satu pesan (dari hasil search / pin / kutipan reply): tampilkan
@@ -1020,6 +1053,7 @@ async function jumpToMessage(channel, id) {
     target.classList.add("flash");
     setTimeout(() => target.classList.remove("flash"), 2400);
   }
+  updateLatestBtn();
 }
 
 function notifyNew(m) {
@@ -1104,6 +1138,7 @@ async function poll() {
 
 function switchChannel(id) {
   activeChannel = id;
+  unseenBelow = 0;
   firstLoad = true;
   pendingFirstUnread = unreadByChannel[id]?.first_unread_id || null;
   viewMode = "normal";
@@ -1123,6 +1158,7 @@ function switchChannel(id) {
     ? "Broadcast untuk Dabii, Duroo, dan Dorii…"
     : "Tulis pesan…";
   renderChannels();
+  updateLatestBtn();
   if (!isTasks && !restoreChannelCache(id)) {
     // Ruang belum ada cache-nya: kosongkan tampilan ruang sebelumnya.
     $("messages").innerHTML = ""; seenIds = new Set(); messagesById = new Map(); msgSigById = new Map();
@@ -1299,6 +1335,14 @@ $("jumpBackBtn").addEventListener("click", () => {
     $("messages").innerHTML = ""; seenIds = new Set(); messagesById = new Map(); msgSigById = new Map();
   }
   loadMessages(true).catch(() => {});
+});
+
+$("messages").addEventListener("scroll", updateLatestBtn, { passive: true });
+$("latestBtn").addEventListener("click", () => {
+  unseenBelow = 0;
+  if (viewMode !== "normal") { $("jumpBackBtn").click(); return; }
+  scrollMessagesToBottom();
+  updateLatestBtn();
 });
 
 // Menu konteks bawaan browser dimatikan di seluruh aplikasi (kecuali kolom
