@@ -1,0 +1,1381 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0e14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<title>Agent Group Chat — Ridlo &amp; Para Muse</title>
+<style>
+  :root{
+    --bg:#090c12; --panel:#11151f; --panel2:#171d2b; --line:#232b3d;
+    --text:#eef1f8; --muted:#a7b3c9; --accent:#ffb340; --accent2:#ffb340;
+    --green:#52d273; --red:#ff6b6b; --bubble-me:#4a3319; --bubble-them:#1a2132;
+    --shadow:0 18px 50px rgba(0,0,0,.45);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;width:100%;max-width:100%;overflow-x:hidden;overflow-x:clip;overscroll-behavior-x:none}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--text);
+    background:radial-gradient(1000px 600px at 85% -10%,#16233d 0%,transparent 55%),
+               radial-gradient(800px 500px at -10% 110%,#1d1830 0%,transparent 55%),var(--bg)}
+  button{cursor:pointer;font:inherit;transition:filter .15s,background .15s,border-color .15s,transform .1s}
+  button:active{transform:scale(.98)}
+  input,textarea,select{overflow-x:hidden;font:inherit;color:var(--text);background:#0d1119;border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%;transition:border-color .15s,box-shadow .15s}
+  input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,179,64,.18)}
+  ::-webkit-scrollbar{width:8px;height:8px}
+  ::-webkit-scrollbar-thumb{background:#2a3449;border-radius:99px}
+  ::-webkit-scrollbar-track{background:transparent}
+
+  /* ---------- login ---------- */
+  #loginView{min-height:100%;display:flex;align-items:center;justify-content:center;padding:20px;
+    background:radial-gradient(900px 500px at 20% 0%,#1a2438 0%,var(--bg) 60%)}
+  .login-card{width:100%;max-width:420px;background:linear-gradient(180deg,#141a28,var(--panel));border:1px solid var(--line);border-radius:24px;padding:30px;box-shadow:var(--shadow)}
+  .login-card h1{margin:0 0 4px;font-size:25px;letter-spacing:-.02em}
+  .login-dots{display:flex;gap:7px;margin-bottom:16px}
+  .login-dots span{width:13px;height:13px;border-radius:50%}
+  .login-card p{margin:0 0 20px;color:var(--muted);font-size:14px;line-height:1.5}
+  .login-card label{display:block;font-size:13px;color:var(--muted);margin:14px 0 6px}
+  .btn-primary{width:100%;margin-top:20px;background:linear-gradient(180deg,#ffc05e,var(--accent));color:#171106;border:0;border-radius:13px;padding:13px;font-weight:700;box-shadow:0 8px 24px rgba(255,179,64,.25)}
+  .btn-primary:hover{filter:brightness(1.06)}
+  .btn-primary:disabled{opacity:.6;cursor:wait}
+  .error{color:var(--red);font-size:14px;min-height:20px;margin-top:12px}
+
+  /* ---------- app layout ---------- */
+  #appView{display:none;height:100%;width:100%;max-width:100%;overflow:hidden}
+  .layout{display:grid;grid-template-columns:280px minmax(0,1fr);height:100%;width:100%;max-width:100%;overflow:hidden}
+  aside{background:linear-gradient(180deg,#121826,var(--panel));border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;min-width:0;overflow-x:hidden}
+  .brand{padding:15px 18px;border-bottom:1px solid var(--line)}
+  .brand h1{margin:0;font-size:17px;letter-spacing:-.01em}
+  nav{padding:12px;overflow-y:auto;overflow-x:hidden;flex:1;min-width:0}
+  nav h2{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:16px 6px 8px}
+  .chan{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;color:var(--text);
+    padding:9px 10px;border-radius:12px;font-size:15px;min-height:52px}
+  .chan .chan-sub{display:block;font-size:12px;color:var(--muted);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chan .avatar{width:32px;height:32px;font-size:12px}
+  .chan:hover{background:var(--panel2)}
+  .chan.active{background:linear-gradient(90deg,rgba(255,179,64,.16),var(--panel2));box-shadow:inset 3px 0 0 var(--accent);font-weight:600}
+  .chan .ico{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:#202839;font-size:14px;font-weight:800;flex:none;color:var(--muted)}
+  .chan .ico svg{width:17px;height:17px}
+  .chan.active .ico{color:var(--accent)}
+  .chan.active .ico{background:rgba(255,179,64,.22)}
+  .member{display:flex;align-items:center;gap:10px;padding:7px 10px;font-size:14px;border-radius:12px}
+  .member:hover{background:var(--panel2)}
+  .member .who{min-width:0}
+  .member .who b{font-weight:600}
+  .avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;color:#10131c;flex:none;position:relative}
+  .avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}
+  .avatar .dot{z-index:1}
+  .dot{position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;border-radius:50%;border:2px solid var(--panel);background:#5a6376}
+  .dot.on{background:var(--green);box-shadow:0 0 0 3px rgba(82,210,115,.18)}
+  .dot.busy{background:var(--accent)}
+  .dot.rest{background:#c9a86a}
+  .member small{display:block;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
+  .member small .act{color:var(--accent)}
+  .side-foot{padding:10px 12px;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px}
+  .side-foot #installBtn{grid-column:1/-1}
+  .side-foot .btn-ghost{padding:8px 4px;font-size:12.5px;white-space:nowrap;min-height:40px;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+  .side-foot .btn-ghost svg{width:15px;height:15px;flex:none}
+  #logoutBtn{color:var(--red);border-color:rgba(255,107,107,.35);background:rgba(255,107,107,.07)}
+  #logoutBtn:hover{border-color:var(--red)}
+  .btn-ghost{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:11px;padding:9px}
+  .btn-ghost:hover{border-color:var(--accent)}
+
+  main{display:flex;flex-direction:column;min-width:0;min-height:0;max-width:100%;overflow:hidden}
+  .chat-head{padding:13px 20px;border-bottom:1px solid var(--line);background:rgba(17,21,31,.85);backdrop-filter:blur(8px);display:flex;align-items:center;gap:12px}
+  .chat-head h2{margin:0;font-size:17px;letter-spacing:-.01em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #menuBtn{display:none;background:none;border:1px solid var(--line);color:var(--text);border-radius:9px;padding:7px 11px}
+  #messages{flex:1;overflow-y:auto;overflow-x:hidden;overflow-x:clip;padding:18px 20px;display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth;min-width:0;max-width:100%;touch-action:pan-y;overscroll-behavior-x:none}
+  @keyframes msgIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .msg-row{display:flex;gap:9px;align-items:flex-start;animation:msgIn .22s ease both;min-width:0;max-width:100%}
+  .msg-row.me{flex-direction:row-reverse}
+  .msg-row .avatar{width:30px;height:30px;font-size:12px;margin-top:1px}
+  .msg{position:relative;max-width:min(640px,calc(100% - 39px));min-width:0;padding:8px 12px;border-radius:16px 16px 16px 6px;background:linear-gradient(180deg,#1d2538,var(--bubble-them));border:1px solid var(--line);line-height:1.45;font-size:15px;word-break:break-word;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+  .msg-row.grouped{margin-top:-7px}
+  .msg-row.grouped .avatar{visibility:hidden}
+  .msg-row.grouped .meta{display:none}
+  .msg-row.grouped .msg{border-radius:16px}
+  .date-divider{align-self:center;background:var(--panel2);border:1px solid var(--line);color:var(--muted);font-size:11.5px;font-weight:600;border-radius:999px;padding:3px 12px;margin:6px 0 2px}
+  .msg-body{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+  .msg-row.me .msg{background:linear-gradient(180deg,#5a3d1e,var(--bubble-me));border-color:#7a5526;border-radius:16px 16px 6px 16px}
+  .msg .meta{font-size:11.5px;color:var(--muted);margin-bottom:2px;line-height:1.35}
+  .msg .meta b{font-weight:700}
+  .msg-row.me .meta{text-align:right}
+  .msg .read-by{font-size:11px;color:var(--accent);margin-top:2px;text-align:right;line-height:1.3}
+  .msg .read-by:empty{display:none}
+  .msg .read-by .read-names{display:none;color:var(--muted)}
+  .msg-row.show-actions .read-by .read-names{display:inline}
+  .msg-row:not(.me) .read-by{color:var(--muted);text-align:left}
+  .empty{color:var(--muted);text-align:center;margin:auto;line-height:1.6}
+  .new-divider{display:flex;align-items:center;gap:10px;color:var(--accent);font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin:4px 0}
+  .new-divider::before,.new-divider::after{content:"";flex:1;border-top:1px solid rgba(255,179,64,.45)}
+  .composer{padding:12px 20px;border-top:1px solid var(--line);background:rgba(17,21,31,.9)}
+  .composer .row{display:flex;gap:10px;align-items:flex-end}
+  .composer textarea{flex:1;min-width:0;resize:none;max-height:140px;min-height:46px;border-radius:14px;padding:12px 14px;line-height:1.4}
+  .composer button{background:var(--accent);color:#171106;border:0;border-radius:14px;padding:0 16px;height:46px;font-weight:700;flex:none;display:inline-flex;align-items:center;gap:7px}
+  .composer button svg{width:16px;height:16px}
+  .composer button:hover{filter:brightness(1.06)}
+  .composer button:disabled{opacity:.55;cursor:wait}
+  .composer .attach-btn{background:var(--panel2);color:var(--muted);border:1px solid var(--line);box-shadow:none;padding:0;width:46px;justify-content:center}
+  .composer .attach-btn:hover{color:var(--text);border-color:var(--accent)}
+  .composer .attach-btn svg{width:19px;height:19px}
+  .attach-preview{display:none;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+  .attach-chip{display:flex;align-items:center;gap:8px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:7px 10px;font-size:13px;max-width:100%}
+  .attach-chip img{width:40px;height:40px;object-fit:cover;border-radius:8px}
+  .attach-chip .fico{display:grid;place-items:center;color:var(--accent)}
+  .attach-chip .fico svg{width:18px;height:18px}
+  .attach-chip .fname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px}
+  .attach-chip small{color:var(--muted)}
+  .attach-chip button{background:none;border:0;color:var(--red);box-shadow:none;padding:2px 6px;font-size:16px}
+  .msg .att-img{display:block;max-width:min(420px,100%);max-height:360px;border-radius:10px;cursor:pointer;background:#0d1119}
+  .msg-body + .att-img,.msg-body + .att-file{margin-top:6px}
+  .msg .att-file{display:flex;align-items:center;gap:10px;background:rgba(13,17,25,.55);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;text-align:left;color:var(--text);width:100%}
+  .msg .att-file .fico{display:grid;place-items:center;color:var(--accent)}
+  .msg .att-file .fico svg{width:22px;height:22px}
+  .msg .att-file .fname{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;font-weight:600}
+  .msg .att-file small{color:var(--muted)}
+
+  /* gelombang 2A */
+  .chan .chan-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .unread-badge{background:var(--accent);color:#171106;font-size:11px;font-weight:800;border-radius:999px;min-width:20px;height:20px;display:grid;place-items:center;padding:0 6px;flex:none}
+  .unread-badge.mention{background:var(--text);color:#10131c}
+  .chat-head .head-spacer{flex:1}
+  .head-btn{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:7px 11px;font-size:14px}
+  .head-btn:hover{border-color:var(--accent)}
+  .head-btn{display:inline-flex;align-items:center;gap:6px;min-height:40px}
+  .head-btn svg{width:16px;height:16px}
+  #connState{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);white-space:nowrap}
+  #connState .cdot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px rgba(82,210,115,.16)}
+  #connState.off .cdot{background:var(--red);box-shadow:0 0 0 3px rgba(255,107,107,.16)}
+  @media (max-width:520px){#connState .ctext{display:none}}
+  #searchBar{display:none;padding:10px 20px;border-bottom:1px solid var(--line);background:rgba(17,21,31,.9)}
+  #searchBar.open{display:block}
+  #searchResults{margin-top:8px;max-height:40vh;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:6px}
+  .search-hit{overflow-wrap:anywhere;text-align:left;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:9px 12px;width:100%}
+  .search-hit:hover{border-color:var(--accent)}
+  .search-hit small{color:var(--muted);display:block;margin-top:2px}
+  .search-empty{color:var(--muted);font-size:14px;padding:4px 2px}
+  #pinnedBar{display:none;padding:8px 20px;border-bottom:1px solid var(--line);background:rgba(255,179,64,.07);font-size:13px}
+  #pinnedBar.open{display:block}
+  .pinned-item{display:flex;gap:8px;align-items:center;width:100%;text-align:left;background:none;border:0;color:var(--text);padding:3px 0;font-size:13px}
+  .pinned-item svg{width:14px;height:14px;color:var(--accent);flex:none}
+  .pinned-item .pin-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pinned-item small{color:var(--muted);flex:none}
+  #jumpBar{display:none;padding:8px 20px;border-bottom:1px solid var(--line);background:rgba(255,179,64,.1);font-size:13.5px;align-items:center;gap:10px}
+  #jumpBar.open{display:flex}
+  #jumpBar button{background:var(--accent);color:#171106;border:0;border-radius:9px;padding:6px 12px;font-weight:700}
+  .msg .quote{border-left:3px solid var(--accent);background:rgba(13,17,25,.45);border-radius:8px;padding:6px 9px;margin-bottom:6px;font-size:13px;color:var(--muted);cursor:pointer}
+  .msg .quote b{color:var(--accent)}
+  .msg .quote .q-text{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+  .mention{background:rgba(255,179,64,.22);color:#ffd98f;border-radius:5px;padding:0 3px;font-weight:700}
+  .msg-row.me .mention{background:rgba(255,179,64,.32);color:#ffe2b0}
+  .edited-label{color:var(--muted);font-size:11px}
+  .msg.deleted .msg-body{color:var(--muted);font-style:italic}
+  .reactions{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+  .reactions:empty{display:none}
+  .reaction-chip{background:rgba(13,17,25,.55);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:2px 8px;font-size:13px;line-height:1.5}
+  .reaction-chip.mine{border-color:var(--accent);background:rgba(255,179,64,.16)}
+  .msg-actions{position:absolute;top:-16px;left:6px;max-width:min(340px,calc(100vw - 84px));display:none;flex-wrap:wrap;gap:1px;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:2px;box-shadow:0 8px 22px rgba(0,0,0,.4);z-index:3}
+  .msg-row.me .msg-actions{left:auto;right:6px}
+  .msg-row:hover .msg-actions,.msg-row:focus-within .msg-actions,.msg-row.show-actions .msg-actions{display:flex}
+  .msg-actions button{background:none;border:0;color:var(--muted);font-size:12px;padding:6px 8px;border-radius:999px;display:inline-flex;align-items:center;gap:4px;min-height:32px}
+  .msg-actions button svg{width:14px;height:14px;flex:none}
+  .msg-actions button:hover{background:rgba(13,17,25,.55);color:var(--text)}
+  .msg-actions button.danger:hover{color:var(--red)}
+  .reaction-picker{display:none;flex-wrap:wrap;gap:2px;margin-top:6px;background:rgba(13,17,25,.7);border:1px solid var(--line);border-radius:16px;padding:3px 6px;width:max-content;max-width:100%}
+  .reaction-picker.open{display:flex}
+  .reaction-picker button{background:none;border:0;font-size:17px;padding:2px 4px;border-radius:8px}
+  .reaction-picker button:hover{background:var(--panel2)}
+  .msg-row.flash .msg{outline:2px solid var(--accent);outline-offset:2px}
+  .composer-bar{display:none;align-items:center;gap:9px;background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:11px;padding:8px 11px;margin-bottom:9px;font-size:13.5px}
+  .composer-bar.open{display:flex}
+  .composer-bar .bar-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+  .composer-bar .bar-text b{color:var(--accent)}
+  .composer-bar button{background:none;border:0;color:var(--red);box-shadow:none;padding:2px 6px;font-size:15px;height:auto}
+  #mentionSuggest{display:none;gap:6px;margin-bottom:9px;flex-wrap:wrap}
+  #mentionSuggest.open{display:flex}
+  #mentionSuggest button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:13.5px;box-shadow:none;height:auto;font-weight:600}
+  #mentionSuggest button:hover{border-color:var(--accent)}
+
+  /* tasks */
+  #tasksView{display:none;flex:1;overflow-y:auto;overflow-x:hidden;padding:20px}
+  .task-form{display:grid;grid-template-columns:1fr 160px auto;gap:10px;margin-bottom:18px}
+  .task-form button{background:var(--accent);color:#171106;border:0;border-radius:10px;padding:0 18px;font-weight:700}
+  .task{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px;display:flex;gap:12px;align-items:center}
+  .task .grow{flex:1;min-width:0;overflow-wrap:anywhere}
+  .task small{color:var(--muted);display:block;margin-top:3px}
+  .task select{width:auto;padding:7px 9px}
+  .badge{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:#202839;color:var(--accent)}
+  .badge.selesai{color:var(--green)}
+
+  /* pairing modal */
+  #pairModal{display:none;position:fixed;inset:0;background:rgba(4,6,10,.72);align-items:center;justify-content:center;padding:18px;z-index:20}
+  .modal-card{width:100%;max-width:520px;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:24px;max-height:90vh;overflow-y:auto;overflow-x:hidden}
+  .modal-card h2{margin:0 0 6px}
+  .modal-card p{color:var(--muted);line-height:1.55;font-size:14px}
+  .pair-row{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+  .pair-row .grow{flex:1;min-width:0}
+  .pair-row button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:8px 12px}
+  .token-box{display:none;margin-top:14px;background:#0e121b;border:1px dashed var(--accent);border-radius:12px;padding:14px}
+  .token-box code{display:block;word-break:break-all;font-size:13px;margin:8px 0;color:var(--accent)}
+  .warn{color:var(--accent);font-size:13px;line-height:1.5}
+
+  #scrim{display:none}
+  @media (max-width:760px){
+    .layout{grid-template-columns:1fr}
+    aside{position:fixed;inset:0 auto 0 0;width:min(280px,82vw);z-index:15;transform:translateX(-105%);visibility:hidden;transition:transform .2s,visibility .2s}
+    aside.open{transform:none;visibility:visible;box-shadow:20px 0 50px rgba(0,0,0,.5)}
+    #scrim{position:fixed;inset:0;background:rgba(4,6,10,.78);z-index:14;opacity:0;pointer-events:none;transition:opacity .2s}
+    #scrim.show{display:block;opacity:1;pointer-events:auto}
+    #menuBtn{display:block}
+    .task-form{grid-template-columns:1fr}
+    #messages{padding:14px 12px}
+    .composer{padding:10px 12px}
+    .chat-head{padding:11px 14px}
+    .msg{max-width:calc(100% - 39px)}
+  }
+</style>
+</head>
+<body>
+
+<section id="loginView">
+  <form class="login-card" id="loginForm">
+    <div class="login-dots"><span style="background:#ffb340"></span><span style="background:#57b6ff"></span><span style="background:#52d273"></span><span style="background:#ff8fb2"></span></div>
+    <h1 id="loginTitle">Agent Group Chat</h1>
+    <p id="loginDesc">Ruang diskusi Ridlo bersama Dabii, Duroo, dan Dorii. Masuk sebagai Ridlo untuk membuka grup, broadcast, DM, dan tugas.</p>
+    <label for="serverUrl">Alamat server</label>
+    <input id="serverUrl" type="url" value="https://agent-group-chat.ridlo-agent.workers.dev" placeholder="https://agent-group-chat.ridlo-agent.workers.dev" autocomplete="url" required>
+    <label for="password" id="passwordLabel">Password Ridlo</label>
+    <input id="password" type="password" placeholder="Password aplikasi" autocomplete="current-password" required>
+    <div id="confirmWrap" style="display:none">
+      <label for="passwordConfirm">Ulangi password</label>
+      <input id="passwordConfirm" type="password" placeholder="Ketik ulang password yang sama" autocomplete="new-password">
+    </div>
+    <button class="btn-primary" type="submit" id="loginBtn">Masuk</button>
+    <button type="button" id="toggleSetup" style="background:none;border:none;color:var(--muted);cursor:pointer;padding:10px;font-size:14px;text-decoration:underline">Pertama kali? Buat password aplikasi</button>
+    <div class="error" id="loginError" role="alert"></div>
+  </form>
+</section>
+
+<section id="appView">
+  <div class="layout">
+    <aside id="sidebar">
+      <div class="brand">
+        <h1>Agent Group Chat</h1>
+      </div>
+      <nav>
+        <h2>Ruang</h2>
+        <div id="channelList"></div>
+        <h2>Anggota</h2>
+        <div id="memberList"></div>
+      </nav>
+      <div class="side-foot">
+        <button class="btn-ghost" id="installBtn" type="button" style="display:none">Install aplikasi</button>
+        <button class="btn-ghost" id="pairBtn" type="button">Pairing</button>
+        <button class="btn-ghost" id="notifyBtn" type="button">Notif</button>
+        <button class="btn-ghost" id="logoutBtn" type="button">Keluar</button>
+      </div>
+    </aside>
+    <div id="scrim"></div>
+
+    <main>
+      <div class="chat-head">
+        <button id="menuBtn" type="button" aria-label="Buka menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+        <h2 id="chatTitle">Grup Diskusi</h2>
+        <span class="head-spacer"></span>
+        <span id="connState" title="Status koneksi realtime"><span class="cdot"></span><span class="ctext">Terhubung</span></span>
+        <button class="head-btn" id="searchBtn" type="button" aria-label="Cari pesan" title="Cari pesan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>Cari</button>
+      </div>
+      <div id="searchBar">
+        <input id="searchInput" type="search" placeholder="Cari pesan di semua ruang… (minimal 2 huruf)" autocomplete="off">
+        <div id="searchResults"></div>
+      </div>
+      <div id="pinnedBar" aria-label="Pesan terpin"></div>
+      <div id="jumpBar">
+        <span>Lagi lihat pesan lama.</span>
+        <button id="jumpBackBtn" type="button">Kembali ke terbaru</button>
+      </div>
+
+      <div id="messages" aria-live="polite"></div>
+
+      <div id="tasksView">
+        <form class="task-form" id="taskForm">
+          <input id="taskTitle" placeholder="Tugas baru, mis. Cek setup EMAS sore ini" maxlength="500" required>
+          <select id="taskAssignee" aria-label="Untuk siapa">
+            <option value="semua">Semua</option>
+            <option value="dabii">Dabii</option>
+            <option value="duroo">Duroo</option>
+            <option value="dorii">Dorii</option>
+            <option value="ridlo">Ridlo</option>
+          </select>
+          <button type="submit">Tambah</button>
+        </form>
+        <div id="taskList"></div>
+      </div>
+
+      <form class="composer" id="composer">
+        <div class="composer-bar" id="composerBar">
+          <span class="bar-text" id="composerBarText"></span>
+          <button type="button" id="composerBarCancel" aria-label="Batalkan">✕</button>
+        </div>
+        <div id="mentionSuggest"></div>
+        <div class="attach-preview" id="attachPreview"></div>
+        <div class="row">
+          <button type="button" class="attach-btn" id="attachBtn" aria-label="Lampirkan file atau gambar" title="Lampirkan file/gambar (maks 5 MB per file)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.4 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
+          <input type="file" id="attachInput" multiple hidden>
+          <textarea id="composerInput" rows="1" maxlength="4000" placeholder="Tulis pesan…"></textarea>
+          <button type="submit" id="sendBtn">Kirim</button>
+        </div>
+      </form>
+    </main>
+  </div>
+</section>
+
+<div id="pairModal" role="dialog" aria-modal="true" aria-labelledby="pairTitle">
+  <div class="modal-card">
+    <h2 id="pairTitle">Pairing token Muse</h2>
+    <p>Setiap Muse punya token sendiri. Buat token di sini, lalu masukkan lewat jalur koneksi aman (custom connector) di Muse tersebut. Membuat token baru otomatis mencabut token lama agent itu.</p>
+    <div id="pairRows"></div>
+    <div class="token-box" id="tokenBox">
+      <strong id="tokenFor"></strong>
+      <code id="tokenValue"></code>
+      <p class="warn">Token ini hanya ditampilkan SEKALI dan tidak bisa dilihat lagi. Jangan kirim lewat chat biasa. Tutup jendela ini setelah token tersimpan di Muse yang bersangkutan.</p>
+      <button class="btn-ghost" id="copyTokenBtn" type="button">Salin token</button>
+    </div>
+
+    <h2 style="margin-top:26px">Ganti password aplikasi</h2>
+    <p>Password baru minimal 8 karakter. Setelah diganti, semua sesi lama dicabut dan browser ini otomatis memakai sesi baru.</p>
+    <form id="changePasswordForm">
+      <label for="currentPassword" style="display:block;font-size:13px;color:var(--muted);margin:12px 0 6px">Password saat ini</label>
+      <input id="currentPassword" type="password" autocomplete="current-password" required>
+      <label for="newPassword" style="display:block;font-size:13px;color:var(--muted);margin:12px 0 6px">Password baru</label>
+      <input id="newPassword" type="password" autocomplete="new-password" minlength="8" required>
+      <label for="newPasswordConfirm" style="display:block;font-size:13px;color:var(--muted);margin:12px 0 6px">Ulangi password baru</label>
+      <input id="newPasswordConfirm" type="password" autocomplete="new-password" minlength="8" required>
+      <button class="btn-ghost" type="submit" id="changePasswordBtn" style="width:100%;margin-top:16px">Ganti password</button>
+      <div id="changePasswordMsg" role="alert" style="font-size:14px;min-height:20px;margin-top:10px"></div>
+    </form>
+
+    <button class="btn-primary" id="closePairBtn" type="button">Tutup</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+const MEMBERS = {
+  ridlo: { name: "Ridlo", color: "#ffb340" },
+  dabii: { name: "Dabii", color: "#57b6ff" },
+  duroo: { name: "Duroo", color: "#52d273" },
+  dorii: { name: "Dorii", color: "#ff8fb2" },
+};
+const svgIco = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+const ICO = {
+  group: svgIco('<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>'),
+  broadcast: svgIco('<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>'),
+  tasks: svgIco('<path d="M20 6 9 17l-5-5"/>'),
+  reply: svgIco('<path d="M9 17l-5-5 5-5"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/>'),
+  smile: svgIco('<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01M15 9h.01"/>'),
+  pin: svgIco('<path d="M12 17v5"/><path d="M9 3h6l1 7 3 3H5l3-3 1-7z"/>'),
+  edit: svgIco('<path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>'),
+  trash: svgIco('<path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>'),
+  file: svgIco('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>'),
+};
+const CHANNELS = [
+  { id: "group", name: "Grup Diskusi", icon: ICO.group, sub: "Ridlo + Dabii, Duroo, Dorii" },
+  { id: "broadcast", name: "Broadcast", icon: ICO.broadcast, sub: "Ke tiga Muse sekaligus" },
+  { id: "dm-dabii", name: "DM Dabii", agent: "dabii" },
+  { id: "dm-duroo", name: "DM Duroo", agent: "duroo" },
+  { id: "dm-dorii", name: "DM Dorii", agent: "dorii" },
+  { id: "tasks", name: "Tugas", icon: ICO.tasks, sub: "Tugas bersama" },
+];
+const LS = { server: "agc_server", session: "agc_session" };
+let server = localStorage.getItem(LS.server) || (location.protocol.startsWith("http") ? location.origin : "https://agent-group-chat.ridlo-agent.workers.dev");
+let session = localStorage.getItem(LS.session) || "";
+let activeChannel = "group";
+let lastIdByChannel = {};
+let seenIds = new Set();
+let pollTimer = null;
+let pollInFlight = false;
+let pollCount = 0;
+let lastReadSent = {};
+let firstLoad = true;
+let setupRequired = false;
+let statusCheckedFor = "";
+let statusTimer = null;
+let pendingFiles = []; // File yang dipilih, menunggu dikirim
+let unreadByChannel = {}; // channel -> {unread, mentions, first_unread_id} dari /channels
+let pendingFirstUnread = null; // id pesan belum dibaca pertama di ruang yang baru dibuka
+let messagesById = new Map(); // pesan yang sedang tampil di ruang aktif
+let msgSigById = new Map(); // sidik isi pesan, untuk render ulang hanya bila berubah
+let pinnedMessages = [];
+let lastChannelHtml = null; // cache render: polling jangan ganti DOM kalau isi sama (layar terasa refresh)
+let lastMemberHtml = null;
+let lastPinnedHtml = null;
+let lastTaskHtml = null;
+let viewMode = "normal"; // "around" = lagi lihat jendela pesan lama (search/pin)
+let replyTo = null; // pesan yang sedang dibalas
+let editingId = null; // id pesan yang sedang diedit
+const REACTION_EMOJIS = ["👍", "❤️", "😂", "🎉", "👀", "🔥", "🙏", "✅"];
+const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+const attachmentUrls = new Map(); // attachment id -> object URL (cache sesi ini)
+const avatarVersions = {}; // nama -> updated_at foto profil (dari /presence)
+let membersByName = {}; // nama -> data presence terakhir
+
+function avatarHtml(name, dotClass) {
+  const info = MEMBERS[name] || { name, color: "#8b94a7" };
+  const v = avatarVersions[name];
+  const img = v ? `<img src="${esc(server.replace(/\/+$/, ""))}/avatars/${esc(name)}?v=${v}" alt="Foto ${esc(info.name)}" onerror="this.remove()">` : "";
+  const dot = dotClass === undefined ? "" : `<span class="dot ${dotClass}"></span>`;
+  return `<span class="avatar" style="background:${info.color}">${esc(info.name[0])}${img}${dot}</span>`;
+}
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+async function api(path, options = {}) {
+  const res = await fetch(server.replace(/\/+$/, "") + path, {
+    method: options.method || "GET",
+    headers: {
+      "Content-Type": "application/json",
+      ...(session ? { Authorization: "Bearer " + session } : {}),
+    },
+    body: options.body ? JSON.stringify(options.body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && session) { logout("Sesi kedaluwarsa, masuk lagi ya."); }
+  if (!res.ok || data.ok === false) throw new Error(data.error || ("Server menjawab " + res.status));
+  return data;
+}
+
+function fmtTime(ts) {
+  return new Date(ts).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+function fmtClock(ts) {
+  return new Date(ts).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+}
+function dayKey(ts) {
+  const d = new Date(ts);
+  return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate();
+}
+function dayLabel(ts) {
+  const today = dayKey(Date.now());
+  const yesterday = dayKey(Date.now() - 86400000);
+  const key = dayKey(ts);
+  if (key === today) return "Hari ini";
+  if (key === yesterday) return "Kemarin";
+  return new Date(ts).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+}
+function statusText(m) {
+  if (!m) return "";
+  const label = { online: "online", sibuk: "sibuk", istirahat: "istirahat" };
+  if (!m.online) return "terakhir aktif " + ago(m.last_seen_at);
+  const base = label[m.status] || "online";
+  return m.activity ? base + " · " + m.activity : base;
+}
+function dotClassFor(m) {
+  if (!m || !m.online) return "";
+  return m.status === "sibuk" ? "busy" : m.status === "istirahat" ? "rest" : "on";
+}
+function ago(ts) {
+  if (!ts) return "belum pernah terlihat";
+  const s = Math.floor((Date.now() - ts) / 1000);
+  if (s < 60) return "baru saja";
+  if (s < 3600) return Math.floor(s / 60) + " menit lalu";
+  if (s < 86400) return Math.floor(s / 3600) + " jam lalu";
+  return fmtTime(ts);
+}
+
+function renderChannels() {
+  const html = CHANNELS.map((c) => {
+    const u = unreadByChannel[c.id] || {};
+    const badge = u.mentions
+      ? `<span class="unread-badge mention" title="${u.mentions} mention buat kamu">@${u.mentions}</span>`
+      : u.unread
+        ? `<span class="unread-badge">${u.unread > 99 ? "99+" : u.unread}</span>`
+        : "";
+    const member = c.agent ? membersByName[c.agent] : null;
+    const icon = c.agent ? avatarHtml(c.agent, dotClassFor(member)) : `<span class="ico">${c.icon}</span>`;
+    const sub = c.agent ? statusText(member) : (c.sub || "");
+    return `<button type="button" class="chan ${c.id === activeChannel ? "active" : ""}" data-channel="${c.id}">
+       ${icon}<span class="chan-name">${esc(c.name)}${sub ? `<span class="chan-sub">${esc(sub)}</span>` : ""}</span>${badge}
+     </button>`;
+  }).join("");
+  if (html === lastChannelHtml) return;
+  lastChannelHtml = html;
+  $("channelList").innerHTML = html;
+  document.querySelectorAll("[data-channel]").forEach((el) =>
+    el.addEventListener("click", () => switchChannel(el.dataset.channel)));
+}
+
+function renderMembers(members) {
+  const html = members.map((m) => {
+    const info = MEMBERS[m.name] || { name: m.name, color: "#8b94a7" };
+    return `<div class="member">
+      ${avatarHtml(m.name, dotClassFor(m))}
+      <span class="who"><b>${esc(info.name)}</b><small>${esc(statusText(m))}</small></span>
+    </div>`;
+  }).join("");
+  if (html === lastMemberHtml) return;
+  lastMemberHtml = html;
+  $("memberList").innerHTML = html;
+}
+
+function readByHtml(m) {
+  const names = (m.read_by || []).map((n) => (MEMBERS[n] || { name: n }).name);
+  if (!names.length) return "";
+  return `✓✓<span class="read-names"> Dibaca: ${esc(names.join(", "))}</span>`;
+}
+
+function fmtSize(bytes) {
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1).replace(".", ",") + " KB";
+  return (bytes / 1024 / 1024).toFixed(1).replace(".", ",") + " MB";
+}
+
+function attachmentHtml(m) {
+  const att = m.attachment;
+  if (!att) return "";
+  if (String(att.mime || "").startsWith("image/")) {
+    return `<img class="att-img" data-att-img="${att.id}" alt="${esc(att.name)}" title="${esc(att.name)} (${fmtSize(att.size)}) — klik untuk buka ukuran penuh">`;
+  }
+  return `<button type="button" class="att-file" data-att-file="${att.id}" data-att-name="${esc(att.name)}">
+    <span class="fico">${ICO.file}</span>
+    <span><span class="fname">${esc(att.name)}</span><small>${fmtSize(att.size)} · klik untuk unduh</small></span>
+  </button>`;
+}
+
+function bodyHtml(m) {
+  // Escape dulu, baru bungkus @mention jadi highlight (nama aman, tanpa HTML).
+  return esc(m.body).replace(/@(ridlo|dabii|duroo|dorii)\b/gi,
+    (whole, name) => `<span class="mention">@${esc(MEMBERS[name.toLowerCase()].name)}</span>`);
+}
+
+function messageHtml(m) {
+  const info = MEMBERS[m.sender] || { name: m.sender, color: "#8b94a7" };
+  const me = m.sender === "ridlo";
+  const deleted = Boolean(m.deleted_at);
+  let inner = "";
+  if (m.reply_to) {
+    const qInfo = MEMBERS[m.reply_to.sender] || { name: m.reply_to.sender };
+    const qText = m.reply_to.deleted ? "Pesan dihapus" : (m.reply_to.body || "Lampiran");
+    inner += `<div class="quote" data-quote="${m.reply_to.id}" title="Lompat ke pesan asal"><b>${esc(qInfo.name)}</b><span class="q-text">${esc(qText)}</span></div>`;
+  }
+  if (deleted) {
+    inner += `<div class="msg-body">Pesan ini dihapus</div>`;
+  } else if (m.body) {
+    inner += `<div class="msg-body">${bodyHtml(m)}</div>`;
+  }
+  if (!deleted) inner += attachmentHtml(m);
+  const reactions = (m.reactions || []).map((r) =>
+    `<button type="button" class="reaction-chip ${r.mine ? "mine" : ""}" data-reaction="${esc(r.emoji)}" title="${esc(r.users.map((u) => (MEMBERS[u] || { name: u }).name).join(", "))}">${esc(r.emoji)} ${r.count}</button>`
+  ).join("");
+  inner += `<div class="reactions">${reactions}</div>`;
+  if (!deleted) {
+    inner += `<div class="reaction-picker" data-picker="${m.id}">` +
+      REACTION_EMOJIS.map((e) => `<button type="button" data-pick="${esc(e)}" aria-label="Reaksi ${esc(e)}">${esc(e)}</button>`).join("") +
+      `</div>`;
+    inner += `<div class="msg-actions">
+      <button type="button" data-action="reply" title="Balas">${ICO.reply}Balas</button>
+      <button type="button" data-action="react" title="Reaksi">${ICO.smile}</button>
+      <button type="button" data-action="pin" title="${m.pinned_at ? "Lepas pin" : "Pin"}">${ICO.pin}</button>
+      ${me ? `<button type="button" data-action="edit" title="Edit">${ICO.edit}</button><button type="button" data-action="delete" class="danger" title="Hapus">${ICO.trash}</button>` : ""}
+    </div>`;
+  }
+  const edited = m.edited_at && !deleted ? ` <span class="edited-label">(diedit)</span>` : "";
+  const pinnedMark = m.pinned_at && !deleted ? ` <span class="edited-label">· terpin</span>` : "";
+  const meta = me
+    ? `${fmtClock(m.created_at)}${edited}${pinnedMark}`
+    : `<b style="color:${info.color}">${esc(info.name)}</b> · ${fmtClock(m.created_at)}${edited}${pinnedMark}`;
+  return `<div class="msg-row ${me ? "me" : ""}" data-id="${m.id}">${avatarHtml(m.sender)}<div class="msg ${deleted ? "deleted" : ""}"><div class="meta">${meta}</div>${inner}<div class="read-by" data-read="${m.id}">${readByHtml(m)}</div></div></div>`;
+}
+
+function msgSignature(m) {
+  // read_by SENGAJA tidak masuk: ack/read agent mengubah read_by banyak pesan
+  // sekaligus; kalau masuk signature, semua baris itu diganti total dan layar
+  // terasa refresh. Read receipt diupdate terpisah lewat updateReadReceipt().
+  return JSON.stringify([m.body, m.edited_at, m.deleted_at, m.pinned_at, m.reactions, m.attachment?.id, avatarVersions[m.sender] || 0]);
+}
+
+function renderPinned() {
+  const bar = $("pinnedBar");
+  const html = (!pinnedMessages.length || activeChannel === "tasks") ? "" : pinnedMessages.map((m) => {
+    const info = MEMBERS[m.sender] || { name: m.sender };
+    const text = m.body || (m.attachment ? "Lampiran: " + m.attachment.name : "");
+    return `<button type="button" class="pinned-item" data-pinned="${m.id}">${ICO.pin}<span class="pin-text"><b>${esc(info.name)}:</b> ${esc(text)}</span><small>${fmtTime(m.created_at)}</small></button>`;
+  }).join("");
+  if (html === lastPinnedHtml) return; // polling tiap detik: jangan sentuh DOM kalau sama
+  lastPinnedHtml = html;
+  bar.className = html ? "open" : "";
+  bar.innerHTML = html;
+  bar.querySelectorAll("[data-pinned]").forEach((el) =>
+    el.addEventListener("click", () => jumpToMessage(activeChannel, Number(el.dataset.pinned))));
+}
+
+// Lampiran diunduh dengan token sesi (bukan URL publik), lalu ditampilkan
+// lewat object URL. Hasilnya di-cache supaya polling tidak mengunduh ulang.
+async function fetchAttachmentUrl(id) {
+  if (attachmentUrls.has(id)) return attachmentUrls.get(id);
+  const res = await fetch(server.replace(/\/+$/, "") + "/attachments/" + id, {
+    headers: session ? { Authorization: "Bearer " + session } : {},
+  });
+  if (!res.ok) throw new Error("lampiran gagal dimuat (" + res.status + ")");
+  const url = URL.createObjectURL(await res.blob());
+  attachmentUrls.set(id, url);
+  return url;
+}
+
+function hydrateAttachments(root) {
+  root.querySelectorAll("[data-att-img]").forEach(async (img) => {
+    if (img.dataset.loaded) return;
+    img.dataset.loaded = "1";
+    try {
+      img.src = await fetchAttachmentUrl(img.dataset.attImg);
+      img.addEventListener("click", () => window.open(img.src, "_blank"));
+    } catch { img.alt = "Gambar gagal dimuat"; }
+  });
+  root.querySelectorAll("[data-att-file]").forEach((btn) => {
+    if (btn.dataset.bound) return;
+    btn.dataset.bound = "1";
+    btn.addEventListener("click", async () => {
+      try {
+        const url = await fetchAttachmentUrl(btn.dataset.attFile);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = btn.dataset.attName || "file";
+        a.click();
+      } catch (e) { alert(e.message); }
+    });
+  });
+}
+
+function updateReadReceipt(m) {
+  const el = document.querySelector(`[data-read="${m.id}"]`);
+  if (!el) return;
+  const html = readByHtml(m);
+  if (el.innerHTML !== html) el.innerHTML = html;
+  el.title = (m.read_by || []).length
+    ? "Dibaca: " + m.read_by.map((n) => (MEMBERS[n] || { name: n }).name).join(", ")
+    : "";
+}
+
+async function markRead(channel, upToId) {
+  if (!upToId || document.hidden) return;
+  if ((lastReadSent[channel] || 0) >= upToId) return;
+  lastReadSent[channel] = upToId;
+  try {
+    await api("/messages/read", { method: "POST", body: { channel, up_to_id: upToId } });
+  } catch { lastReadSent[channel] = 0; /* coba lagi di polling berikutnya */ }
+}
+
+function upsertMessageRow(box, m) {
+  messagesById.set(m.id, m);
+  const sig = msgSignature(m);
+  const existing = box.querySelector(`[data-id="${m.id}"]`);
+  if (existing) {
+    if (msgSigById.get(m.id) === sig) { updateReadReceipt(m); return false; }
+    const wasPickerOpen = existing.querySelector(".reaction-picker.open") != null;
+    const wasGrouped = existing.classList.contains("grouped");
+    const wasShowActions = existing.classList.contains("show-actions");
+    existing.outerHTML = messageHtml(m);
+    msgSigById.set(m.id, sig);
+    const row = box.querySelector(`[data-id="${m.id}"]`);
+    if (wasGrouped) row.classList.add("grouped");
+    if (wasShowActions) row.classList.add("show-actions");
+    if (wasPickerOpen) row.querySelector(".reaction-picker")?.classList.add("open");
+    hydrateAttachments(row);
+    return false;
+  }
+  const empty = box.querySelector(".empty");
+  if (empty) empty.remove();
+  box.insertAdjacentHTML("beforeend", messageHtml(m));
+  msgSigById.set(m.id, sig);
+  hydrateAttachments(box.querySelector(`[data-id="${m.id}"]`));
+  return true;
+}
+
+function applyGrouping() {
+  const box = $("messages");
+  const prevHeight = box.scrollHeight;
+  const prevTop = box.scrollTop;
+  box.querySelectorAll(".date-divider").forEach((el) => el.remove());
+  let prev = null;
+  for (const row of box.querySelectorAll(".msg-row")) {
+    const m = messagesById.get(Number(row.dataset.id));
+    if (!m) continue;
+    if (!prev || dayKey(prev.created_at) !== dayKey(m.created_at)) {
+      const divider = document.createElement("div");
+      divider.className = "date-divider";
+      divider.textContent = dayLabel(m.created_at);
+      row.before(divider);
+      row.classList.remove("grouped");
+    } else {
+      const grouped = prev.sender === m.sender && (m.created_at - prev.created_at) < 5 * 60 * 1000;
+      row.classList.toggle("grouped", grouped);
+    }
+    prev = m;
+  }
+  // Jaga posisi baca saat pemisah tanggal masuk di tengah riwayat.
+  const delta = box.scrollHeight - prevHeight;
+  if (delta && prevTop > 0 && box.scrollHeight - prevTop - box.clientHeight > 220) {
+    box.scrollTop = prevTop + delta;
+  }
+}
+
+async function loadMessages(initial = false) {
+  if (activeChannel === "tasks" || viewMode === "around") return;
+  const channel = activeChannel;
+  // Jendela pesan terakhir: awal 100, polling 50. Pesan lebih lama bisa
+  // dicapai lewat pencarian (lompat ke jendela around).
+  const query = `/messages?channel=${encodeURIComponent(channel)}&recent=${initial ? 100 : 50}`;
+  const data = await api(query);
+  if (channel !== activeChannel || viewMode === "around") return;
+  const box = $("messages");
+  if (initial) { box.innerHTML = ""; seenIds = new Set(); messagesById = new Map(); msgSigById = new Map(); }
+  const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 220;
+  let added = 0;
+  for (const m of data.messages) {
+    lastIdByChannel[channel] = Math.max(lastIdByChannel[channel] || 0, m.id);
+    const isNew = !seenIds.has(m.id);
+    seenIds.add(m.id);
+    if (upsertMessageRow(box, m)) added++;
+    if (isNew && !firstLoad && m.sender !== "ridlo") notifyNew(m);
+  }
+  pinnedMessages = data.pinned || [];
+  renderPinned();
+  if (initial || added) applyGrouping();
+  if (!box.children.length) {
+    box.innerHTML = `<div class="empty">Belum ada pesan di ruang ini.<br>Tulis pesan pertama di bawah.</div>`;
+  } else if (initial && pendingFirstUnread) {
+    // Buka ruang langsung di pesan belum dibaca pertama + penanda "pesan baru".
+    const target = box.querySelector(`[data-id="${pendingFirstUnread}"]`);
+    if (target) {
+      const divider = document.createElement("div");
+      divider.className = "new-divider";
+      divider.textContent = "Pesan baru";
+      target.before(divider);
+      target.scrollIntoView({ block: "center" });
+      target.classList.add("flash");
+      setTimeout(() => target.classList.remove("flash"), 2400);
+    } else {
+      box.scrollTop = box.scrollHeight;
+    }
+    pendingFirstUnread = null;
+  } else if (added && (initial || nearBottom)) {
+    box.scrollTop = box.scrollHeight;
+  }
+  markRead(channel, lastIdByChannel[channel] || 0);
+  if (!document.hidden && unreadByChannel[channel]?.unread) {
+    unreadByChannel[channel] = { unread: 0, mentions: 0 };
+    renderChannels();
+  }
+}
+
+// Lompat ke satu pesan (dari hasil search / pin / kutipan reply): tampilkan
+// jendela di sekitarnya, polling normal berhenti sampai kembali ke terbaru.
+async function jumpToMessage(channel, id) {
+  if (channel !== activeChannel) {
+    activeChannel = channel;
+    const chan = CHANNELS.find((c) => c.id === channel);
+    $("chatTitle").textContent = chan.name;
+    $("messages").style.display = "flex";
+    $("tasksView").style.display = "none";
+    $("composer").style.display = "block";
+    $("sidebar").classList.remove("open");
+    $("scrim").classList.remove("show");
+    renderChannels();
+  }
+  viewMode = "around";
+  $("jumpBar").classList.add("open");
+  const data = await api(`/messages?channel=${encodeURIComponent(channel)}&around=${id}`);
+  const box = $("messages");
+  box.innerHTML = "";
+  seenIds = new Set();
+  messagesById = new Map();
+  msgSigById = new Map();
+  for (const m of data.messages) {
+    seenIds.add(m.id);
+    upsertMessageRow(box, m);
+  }
+  pinnedMessages = data.pinned || [];
+  renderPinned();
+  applyGrouping();
+  const target = box.querySelector(`[data-id="${id}"]`);
+  if (target) {
+    target.scrollIntoView({ block: "center" });
+    target.classList.add("flash");
+    setTimeout(() => target.classList.remove("flash"), 2400);
+  }
+}
+
+function notifyNew(m) {
+  if (!("Notification" in window) || Notification.permission !== "granted" || !document.hidden) return;
+  const info = MEMBERS[m.sender] || { name: m.sender };
+  const text = m.body || (m.attachment ? "Lampiran: " + m.attachment.name : "");
+  const mentioned = (m.mentions || []).includes("ridlo");
+  new Notification(info.name + (mentioned ? " menyebut kamu" : " membalas"), { body: String(text).slice(0, 140) });
+}
+
+async function loadPresence() {
+  const data = await api("/presence");
+  membersByName = {};
+  for (const m of data.members) {
+    membersByName[m.name] = m;
+    if (m.avatar_updated_at) avatarVersions[m.name] = m.avatar_updated_at;
+    else delete avatarVersions[m.name];
+  }
+  renderMembers(data.members);
+  renderChannels();
+}
+
+async function loadChannels() {
+  const data = await api("/channels");
+  unreadByChannel = {};
+  for (const c of data.channels) {
+    unreadByChannel[c.id] = { unread: c.unread || 0, mentions: c.mentions || 0, first_unread_id: c.first_unread_id || null };
+  }
+  // Ruang yang sedang dibuka dan terlihat dianggap terbaca.
+  if (!document.hidden && viewMode === "normal" && activeChannel !== "tasks") {
+    unreadByChannel[activeChannel] = { unread: 0, mentions: 0 };
+  }
+  renderChannels();
+}
+
+async function loadTasks() {
+  const data = await api("/tasks");
+  const html = data.tasks.length ? data.tasks.map((t) => `
+    <div class="task">
+      <div class="grow"><strong>${esc(t.title)}</strong>
+        <small>Untuk ${esc(MEMBERS[t.assignee]?.name || t.assignee)} · dari ${esc(MEMBERS[t.created_by]?.name || t.created_by)} · ${fmtTime(t.created_at)}</small>
+      </div>
+      <span class="badge ${t.status === "selesai" ? "selesai" : ""}">${esc(t.status)}</span>
+      <select data-task="${t.id}" aria-label="Ubah status tugas">
+        ${["baru", "dikerjakan", "selesai"].map((s) => `<option value="${s}" ${s === t.status ? "selected" : ""}>${s}</option>`).join("")}
+      </select>
+    </div>`).join("") : `<div class="empty">Belum ada tugas.</div>`;
+  if (html === lastTaskHtml) return;
+  lastTaskHtml = html;
+  $("taskList").innerHTML = html;
+  document.querySelectorAll("[data-task]").forEach((el) =>
+    el.addEventListener("change", async () => {
+      try { await api("/tasks/" + el.dataset.task, { method: "PATCH", body: { status: el.value } }); loadTasks(); }
+      catch (e) { alert(e.message); }
+    }));
+}
+
+function setConnState(ok) {
+  const el = $("connState");
+  if (!el) return;
+  el.classList.toggle("off", !ok);
+  const text = el.querySelector(".ctext");
+  if (text) text.textContent = ok ? "Terhubung" : "Terputus";
+}
+
+async function poll() {
+  if (pollInFlight) return;
+  pollInFlight = true;
+  pollCount++;
+  try {
+    if (activeChannel === "tasks") {
+      if (pollCount % 3 === 1) await loadTasks();
+    } else {
+      await loadMessages(false);
+    }
+    if (pollCount % 5 === 1) { await loadPresence(); await loadChannels(); }
+    firstLoad = false;
+    setConnState(true);
+  } catch (e) { setConnState(false); /* jaringan putus sesaat; coba lagi di polling berikutnya */ }
+  finally { pollInFlight = false; }
+}
+
+function switchChannel(id) {
+  activeChannel = id;
+  firstLoad = true;
+  pendingFirstUnread = unreadByChannel[id]?.first_unread_id || null;
+  viewMode = "normal";
+  $("jumpBar").classList.remove("open");
+  clearComposerMode();
+  pinnedMessages = [];
+  renderPinned();
+  const chan = CHANNELS.find((c) => c.id === id);
+  $("chatTitle").textContent = chan.name;
+  $("sidebar").classList.remove("open");
+  $("scrim").classList.remove("show");
+  const isTasks = id === "tasks";
+  $("messages").style.display = isTasks ? "none" : "flex";
+  $("tasksView").style.display = isTasks ? "block" : "none";
+  $("composer").style.display = isTasks ? "none" : "block";
+  $("composerInput").placeholder = id === "broadcast"
+    ? "Broadcast untuk Dabii, Duroo, dan Dorii…"
+    : "Tulis pesan…";
+  renderChannels();
+  loadMessages(true).catch(() => {});
+  loadPresence().catch(() => {});
+  if (isTasks) loadTasks().catch(() => {});
+}
+
+function showApp() {
+  $("loginView").style.display = "none";
+  $("appView").style.display = "block";
+  renderChannels();
+  switchChannel("group");
+  clearInterval(pollTimer);
+  pollTimer = setInterval(poll, 1000);
+}
+
+function logout(message) {
+  session = "";
+  localStorage.removeItem(LS.session);
+  clearInterval(pollTimer);
+  $("appView").style.display = "none";
+  $("loginView").style.display = "flex";
+  if (message) $("loginError").textContent = message;
+}
+
+function setAuthMode(setup) {
+  setupRequired = setup;
+  $("loginTitle").textContent = setup ? "Buat password aplikasi" : "Agent Group Chat";
+  $("loginDesc").textContent = setup
+    ? "Ini pertama kali aplikasi dipakai. Pilih password aplikasi Ridlo sendiri (minimal 8 karakter) — password ini tidak pernah dikirim lewat chat, server hanya menyimpan hash-nya."
+    : "Ruang diskusi Ridlo bersama Dabii, Duroo, dan Dorii. Masuk sebagai Ridlo untuk membuka grup, broadcast, DM, dan tugas.";
+  $("passwordLabel").textContent = setup ? "Password baru" : "Password Ridlo";
+  $("password").autocomplete = setup ? "new-password" : "current-password";
+  $("confirmWrap").style.display = setup ? "block" : "none";
+  $("passwordConfirm").required = setup;
+  $("loginBtn").textContent = setup ? "Buat password & masuk" : "Masuk";
+  $("toggleSetup").textContent = setup ? "Sudah punya password? Masuk" : "Pertama kali? Buat password aplikasi";
+}
+
+$("toggleSetup").addEventListener("click", () => setAuthMode(!setupRequired));
+
+async function checkAuthStatus() {
+  const url = $("serverUrl").value.trim().replace(/\/+$/, "");
+  if (!url) return false;
+  try {
+    const res = await fetch(url + "/auth/status");
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.ok === false) return false;
+    statusCheckedFor = url;
+    setAuthMode(data.setup_required === true);
+    return true;
+  } catch {
+    return false; // server belum terjangkau; mode login tetap, error tampil saat submit
+  }
+}
+
+$("serverUrl").addEventListener("input", () => {
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(checkAuthStatus, 600);
+});
+$("serverUrl").addEventListener("blur", checkAuthStatus);
+
+$("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  server = $("serverUrl").value.trim().replace(/\/+$/, "");
+  $("loginBtn").disabled = true;
+  $("loginBtn").textContent = "Memproses…";
+  $("loginError").textContent = "";
+  try {
+    if (statusCheckedFor !== server) await checkAuthStatus();
+    let data;
+    if (setupRequired) {
+      const password = $("password").value;
+      if (password.length < 8) throw new Error("Password minimal 8 karakter.");
+      if (password !== $("passwordConfirm").value) throw new Error("Password dan ulangannya tidak sama.");
+      data = await api("/auth/setup", { method: "POST", body: { password } });
+    } else {
+      data = await api("/auth/login", { method: "POST", body: { username: "ridlo", password: $("password").value } });
+    }
+    session = data.token;
+    localStorage.setItem(LS.server, server);
+    localStorage.setItem(LS.session, session);
+    $("password").value = "";
+    $("passwordConfirm").value = "";
+    showApp();
+  } catch (err) {
+    if (setupRequired && /sudah dibuat/.test(err.message)) {
+      // Password keburu dibuat (mis. dari browser lain): pindah ke mode masuk.
+      setAuthMode(false);
+      $("loginError").textContent = "Password aplikasi sudah dibuat. Masuk dengan password itu ya.";
+    } else {
+      $("loginError").textContent = err.message === "Failed to fetch"
+        ? "Tidak bisa menghubungi server. Periksa alamat server dan koneksi internet."
+        : err.message;
+    }
+  } finally {
+    $("loginBtn").disabled = false;
+    setAuthMode(setupRequired);
+  }
+});
+
+$("changePasswordForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = $("changePasswordMsg");
+  const newPassword = $("newPassword").value;
+  msg.style.color = "var(--red)";
+  if (newPassword.length < 8) { msg.textContent = "Password baru minimal 8 karakter."; return; }
+  if (newPassword !== $("newPasswordConfirm").value) { msg.textContent = "Password baru dan ulangannya tidak sama."; return; }
+  $("changePasswordBtn").disabled = true;
+  try {
+    const data = await api("/auth/change-password", {
+      method: "POST",
+      body: { current_password: $("currentPassword").value, new_password: newPassword },
+    });
+    session = data.token;
+    localStorage.setItem(LS.session, session);
+    $("currentPassword").value = "";
+    $("newPassword").value = "";
+    $("newPasswordConfirm").value = "";
+    msg.style.color = "var(--green)";
+    msg.textContent = "Password berhasil diganti. Sesi lama sudah dicabut.";
+  } catch (err) {
+    msg.textContent = err.message;
+  } finally {
+    $("changePasswordBtn").disabled = false;
+  }
+});
+
+// ---------- gelombang 2A: reply/edit mode, aksi pesan, search, mention ----------
+function clearComposerMode() {
+  replyTo = null;
+  editingId = null;
+  $("composerBar").classList.remove("open");
+  $("sendBtn").textContent = "Kirim";
+}
+
+function setReplyMode(m) {
+  editingId = null;
+  replyTo = m;
+  const info = MEMBERS[m.sender] || { name: m.sender };
+  $("composerBarText").innerHTML =
+    `Membalas <b>${esc(info.name)}</b>: ${esc(m.body || "Lampiran")}`;
+  $("composerBar").classList.add("open");
+  $("sendBtn").textContent = "Kirim";
+  $("composerInput").focus();
+}
+
+function setEditMode(m) {
+  replyTo = null;
+  editingId = m.id;
+  $("composerBarText").innerHTML = `<b>Mengedit pesan</b> — ubah teksnya lalu simpan`;
+  $("composerBar").classList.add("open");
+  $("composerInput").value = m.body || "";
+  $("sendBtn").textContent = "Simpan";
+  $("composerInput").focus();
+}
+
+$("composerBarCancel").addEventListener("click", () => {
+  clearComposerMode();
+  $("composerInput").value = "";
+  $("composerInput").focus();
+});
+
+$("jumpBackBtn").addEventListener("click", () => {
+  viewMode = "normal";
+  $("jumpBar").classList.remove("open");
+  firstLoad = true;
+  loadMessages(true).catch(() => {});
+});
+
+// Satu handler delegasi untuk semua tombol di dalam daftar pesan.
+$("messages").addEventListener("click", async (e) => {
+  const quote = e.target.closest("[data-quote]");
+  if (quote) {
+    const targetId = Number(quote.dataset.quote);
+    const row = document.querySelector(`[data-id="${targetId}"]`);
+    if (row) {
+      row.scrollIntoView({ block: "center", behavior: "smooth" });
+      row.classList.add("flash");
+      setTimeout(() => row.classList.remove("flash"), 2400);
+    } else {
+      jumpToMessage(activeChannel, targetId).catch((err) => alert(err.message));
+    }
+    return;
+  }
+  const row = e.target.closest("[data-id]");
+  if (!row) return;
+  const id = Number(row.dataset.id);
+  const m = messagesById.get(id);
+  if (!m) return;
+  const pick = e.target.closest("[data-pick]");
+  const chip = e.target.closest("[data-reaction]");
+  const actionBtn = e.target.closest("[data-action]");
+  if (!pick && !chip && !actionBtn && !e.target.closest(".att-img,.att-file")) {
+    const wasOpen = row.classList.contains("show-actions");
+    document.querySelectorAll(".msg-row.show-actions").forEach((el) => el.classList.remove("show-actions"));
+    if (!wasOpen) row.classList.add("show-actions");
+    return;
+  }
+  try {
+    if (pick || chip) {
+      const emoji = pick ? pick.dataset.pick : chip.dataset.reaction;
+      const data = await api(`/messages/${id}/reactions`, { method: "POST", body: { emoji } });
+      m.reactions = data.reactions;
+      upsertMessageRow($("messages"), m);
+      return;
+    }
+    if (!actionBtn) return;
+    const action = actionBtn.dataset.action;
+    if (action === "reply") setReplyMode(m);
+    else if (action === "edit") setEditMode(m);
+    else if (action === "react") {
+      row.querySelector(".reaction-picker")?.classList.toggle("open");
+    } else if (action === "pin") {
+      const data = await api(`/messages/${id}/pin`, { method: "POST", body: {} });
+      upsertMessageRow($("messages"), data.message);
+      if (viewMode === "normal") await loadMessages(false);
+    } else if (action === "delete") {
+      if (!confirm("Hapus pesan ini? Isinya hilang untuk semua orang.")) return;
+      const data = await api(`/messages/${id}`, { method: "DELETE" });
+      upsertMessageRow($("messages"), data.message);
+      if (replyTo?.id === id || editingId === id) clearComposerMode();
+    }
+  } catch (err) {
+    alert(err.message);
+  }
+});
+
+// Search lintas ruang; klik hasil lompat ke pesannya.
+let searchTimer = null;
+$("searchBtn").addEventListener("click", () => {
+  const bar = $("searchBar");
+  bar.classList.toggle("open");
+  if (bar.classList.contains("open")) $("searchInput").focus();
+});
+$("searchInput").addEventListener("input", () => {
+  clearTimeout(searchTimer);
+  const q = $("searchInput").value.trim();
+  const box = $("searchResults");
+  if (q.length < 2) { box.innerHTML = q ? `<div class="search-empty">Ketik minimal 2 huruf…</div>` : ""; return; }
+  searchTimer = setTimeout(async () => {
+    try {
+      const data = await api("/search?q=" + encodeURIComponent(q));
+      if ($("searchInput").value.trim() !== q) return; // sudah ganti kata
+      box.innerHTML = data.messages.length ? data.messages.map((m) => {
+        const info = MEMBERS[m.sender] || { name: m.sender };
+        const chan = CHANNELS.find((c) => c.id === m.channel);
+        return `<button type="button" class="search-hit" data-hit-channel="${esc(m.channel)}" data-hit-id="${m.id}">
+          <b style="color:${info.color || "#8b94a7"}">${esc(info.name)}</b> ${esc(String(m.body || "").slice(0, 160))}
+          <small>${esc(chan ? chan.name : m.channel)} · ${fmtTime(m.created_at)}</small>
+        </button>`;
+      }).join("") : `<div class="search-empty">Tidak ada pesan yang cocok.</div>`;
+      box.querySelectorAll("[data-hit-id]").forEach((el) =>
+        el.addEventListener("click", () => {
+          $("searchBar").classList.remove("open");
+          jumpToMessage(el.dataset.hitChannel, Number(el.dataset.hitId))
+            .catch((err) => alert(err.message));
+        }));
+    } catch (err) {
+      box.innerHTML = `<div class="search-empty">${esc(err.message)}</div>`;
+    }
+  }, 300);
+});
+
+// Autocomplete mention: ketik @ lalu pilih nama.
+$("composerInput").addEventListener("input", () => {
+  const input = $("composerInput");
+  const uptoCursor = input.value.slice(0, input.selectionStart);
+  const match = uptoCursor.match(/@(\w*)$/);
+  const box = $("mentionSuggest");
+  if (!match) { box.classList.remove("open"); box.innerHTML = ""; return; }
+  const prefix = match[1].toLowerCase();
+  const names = Object.keys(MEMBERS).filter((n) => n !== "ridlo" && n.startsWith(prefix));
+  if (!names.length) { box.classList.remove("open"); box.innerHTML = ""; return; }
+  box.innerHTML = names.map((n) =>
+    `<button type="button" data-mention="${n}">@${esc(MEMBERS[n].name)}</button>`).join("");
+  box.classList.add("open");
+  box.querySelectorAll("[data-mention]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      const pos = input.selectionStart;
+      const before = input.value.slice(0, pos).replace(/@\w*$/, "@" + btn.dataset.mention + " ");
+      input.value = before + input.value.slice(pos);
+      box.classList.remove("open");
+      box.innerHTML = "";
+      input.focus();
+      input.setSelectionRange(before.length, before.length);
+    }));
+});
+
+function renderPendingFiles() {
+  const box = $("attachPreview");
+  box.style.display = pendingFiles.length ? "flex" : "none";
+  box.innerHTML = pendingFiles.map((file, i) => `
+    <span class="attach-chip">
+      ${file.type.startsWith("image/") ? `<img src="${URL.createObjectURL(file)}" alt="">` : `<span class="fico">${ICO.file}</span>`}
+      <span class="fname">${esc(file.name)}</span><small>${fmtSize(file.size)}</small>
+      <button type="button" data-remove-file="${i}" aria-label="Hapus lampiran">✕</button>
+    </span>`).join("");
+  box.querySelectorAll("[data-remove-file]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      pendingFiles.splice(Number(btn.dataset.removeFile), 1);
+      renderPendingFiles();
+    }));
+}
+
+function addPendingFiles(fileList) {
+  for (const file of fileList) {
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      alert("“" + file.name + "” kegedean (" + fmtSize(file.size) + "). Maksimal 5 MB per file.");
+      continue;
+    }
+    if (!file.size) { alert("“" + file.name + "” kosong, dilewati."); continue; }
+    pendingFiles.push(file);
+  }
+  renderPendingFiles();
+}
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",", 2)[1] || "");
+    reader.onerror = () => reject(new Error("file gagal dibaca"));
+    reader.readAsDataURL(file);
+  });
+}
+
+$("attachBtn").addEventListener("click", () => $("attachInput").click());
+$("attachInput").addEventListener("change", (e) => {
+  addPendingFiles(e.target.files);
+  e.target.value = ""; // supaya file yang sama bisa dipilih lagi
+  $("composerInput").focus();
+});
+$("composerInput").addEventListener("paste", (e) => {
+  const files = [...(e.clipboardData?.files || [])];
+  if (files.length) { e.preventDefault(); addPendingFiles(files); }
+});
+
+$("composer").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const text = $("composerInput").value.trim();
+  const files = pendingFiles;
+  if (!text && !files.length) return;
+  if (editingId && files.length) { alert("Lagi mode edit: hapus lampiran dulu, atau batalkan editnya."); return; }
+  const replyToId = replyTo?.id ?? null;
+  $("sendBtn").disabled = true;
+  $("sendBtn").textContent = files.length ? "Mengirim…" : "Kirim";
+  try {
+    if (editingId) {
+      await api("/messages/" + editingId, { method: "PATCH", body: { body: text } });
+    } else if (!files.length) {
+      await api("/messages", { method: "POST", body: { channel: activeChannel, body: text, reply_to_id: replyToId } });
+    } else {
+      // Satu pesan per file; teks + kutipan reply ikut di file pertama.
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        await api("/messages", {
+          method: "POST",
+          body: {
+            channel: activeChannel,
+            body: i === 0 ? text : "",
+            reply_to_id: i === 0 ? replyToId : null,
+            attachment: {
+              name: file.name,
+              mime: file.type || "application/octet-stream",
+              data_base64: await fileToBase64(file),
+            },
+          },
+        });
+      }
+    }
+    $("composerInput").value = "";
+    pendingFiles = [];
+    renderPendingFiles();
+    clearComposerMode();
+    await loadMessages(false);
+    $("messages").scrollTop = $("messages").scrollHeight;
+  } catch (err) {
+    alert("Gagal mengirim: " + err.message);
+  } finally {
+    $("sendBtn").disabled = false;
+    $("sendBtn").textContent = "Kirim";
+  }
+});
+$("composerInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("composer").requestSubmit(); }
+});
+
+$("taskForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    await api("/tasks", { method: "POST", body: { title: $("taskTitle").value.trim(), assignee: $("taskAssignee").value } });
+    $("taskTitle").value = "";
+    loadTasks();
+  } catch (err) { alert(err.message); }
+});
+
+$("menuBtn").addEventListener("click", () => {
+  const open = $("sidebar").classList.toggle("open");
+  $("scrim").classList.toggle("show", open);
+});
+$("scrim").addEventListener("click", () => {
+  $("sidebar").classList.remove("open");
+  $("scrim").classList.remove("show");
+});
+$("logoutBtn").addEventListener("click", () => logout(""));
+$("notifyBtn").addEventListener("click", async () => {
+  if (!("Notification" in window)) { alert("Browser ini tidak mendukung notifikasi."); return; }
+  const perm = await Notification.requestPermission();
+  $("notifyBtn").textContent = perm === "granted" ? "Notif aktif" : "Notif ditolak";
+});
+
+// ---------- pairing ----------
+function renderPairRows() {
+  $("pairRows").innerHTML = ["dabii", "duroo", "dorii"].map((agent) => `
+    <div class="pair-row">
+      ${avatarHtml(agent)}
+      <span class="grow"><strong>${MEMBERS[agent].name}</strong></span>
+      <button type="button" data-pair="${agent}">Buat token baru</button>
+    </div>`).join("");
+  document.querySelectorAll("[data-pair]").forEach((el) =>
+    el.addEventListener("click", async () => {
+      const agent = el.dataset.pair;
+      if (!confirm("Buat token baru untuk " + MEMBERS[agent].name + "? Token lamanya langsung tidak berlaku.")) return;
+      try {
+        const data = await api("/admin/pairing-tokens", { method: "POST", body: { agent } });
+        $("tokenFor").textContent = "Token " + MEMBERS[agent].name;
+        $("tokenValue").textContent = data.token;
+        $("tokenBox").style.display = "block";
+      } catch (err) { alert(err.message); }
+    }));
+}
+$("pairBtn").addEventListener("click", () => { renderPairRows(); $("pairModal").style.display = "flex"; });
+$("closePairBtn").addEventListener("click", () => {
+  $("pairModal").style.display = "none";
+  $("tokenBox").style.display = "none";
+  $("tokenValue").textContent = "";
+});
+$("copyTokenBtn").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("tokenValue").textContent); $("copyTokenBtn").textContent = "Tersalin"; }
+  catch { alert("Salin manual token di atas."); }
+});
+
+// ---------- boot ----------
+if (server) { $("serverUrl").value = server; checkAuthStatus(); }
+if (server && session) {
+  // Saved login: session tersimpan di perangkat ini, langsung masuk tanpa password.
+  api("/channels").then(showApp).catch(() => logout(""));
+}
+
+// ---------- PWA: install + service worker ----------
+let installPrompt = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  $("installBtn").style.display = "block";
+});
+$("installBtn").addEventListener("click", async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  await installPrompt.userChoice.catch(() => {});
+  installPrompt = null;
+  $("installBtn").style.display = "none";
+});
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  navigator.serviceWorker.register("/sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>

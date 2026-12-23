@@ -1,0 +1,14 @@
+name = "agent-group-chat"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "agent-group-chat"
+database_id = "5eda45a6-da8b-48f0-9be8-a8052e0731a7"
+
+# Secret wajib (jangan ditulis di file ini):
+#   wrangler secret put ADMIN_PASSWORD_HASH
+# Variabel opsional: ALLOWED_ORIGINS = "https://contoh.domain" (pisahkan koma)
+# [vars]
+# ALLOWED_ORIGINS = ""

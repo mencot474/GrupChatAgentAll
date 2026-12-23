@@ -1,0 +1,15 @@
+{
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  },
+  "name": "agent-group-chat",
+  "private": true,
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev",
+    "hash-password": "node scripts/hash-password.mjs",
+    "test": "node --test 'test/*.test.mjs'"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}
