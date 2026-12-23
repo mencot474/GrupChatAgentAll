@@ -858,7 +858,7 @@ test("paket P0 performa+tema: optimistic, cache channel, polling delta, SW stale
   res = await handleRequest(req("/sw.js"), env);
   assert.equal(res.status, 200);
   const sw = await res.text();
-  assert.match(sw, /agc-v11/);
+  assert.match(sw, /agc-v12/);
   // Stale-while-revalidate: cache dulu, jaringan memperbarui di belakang.
   assert.match(sw, /return cached\|\|net/);
 });

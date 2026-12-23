@@ -582,6 +582,16 @@ function snapshotChannel(channel = activeChannel) {
   channelCache.set(channel, { messages: msgs, pinned: pinnedMessages, lastId: lastIdByChannel[channel] || msgs[msgs.length - 1].id });
   persistChannelCache();
 }
+// Mendarat selalu di chat terbaru: scroll langsung + ulang setelah layout
+// selesai (pinned/avatar/gambar bisa mengubah tinggi sesudah render awal).
+let stickBottomUntil = 0; // gambar lampiran yang baru termuat jangan menggeser dari bawah
+function scrollMessagesToBottom() {
+  stickBottomUntil = Date.now() + 2500;
+  const box = $("messages");
+  const go = () => { box.scrollTop = box.scrollHeight; };
+  go();
+  requestAnimationFrame(() => { go(); requestAnimationFrame(go); });
+}
 function restoreChannelCache(channel) {
   const c = channelCache.get(channel);
   if (!c || !c.messages || !c.messages.length) return false;
@@ -595,7 +605,7 @@ function restoreChannelCache(channel) {
   pinnedMessages = c.pinned || [];
   renderPinned();
   applyGrouping();
-  box.scrollTop = box.scrollHeight;
+  scrollMessagesToBottom();
   return true;
 }
 
@@ -801,6 +811,9 @@ function hydrateAttachments(root) {
     if (img.dataset.loaded) return;
     img.dataset.loaded = "1";
     try {
+      img.addEventListener("load", () => {
+        if (Date.now() < stickBottomUntil) scrollMessagesToBottom();
+      }, { once: true });
       img.src = await fetchAttachmentUrl(img.dataset.attImg);
       img.addEventListener("click", () => window.open(img.src, "_blank"));
     } catch { img.alt = "Gambar gagal dimuat"; }
@@ -944,23 +957,23 @@ async function loadMessages(initial = false, full = false) {
   if (initial || added || full) applyGrouping();
   if (!box.children.length) {
     box.innerHTML = `<div class="empty">Belum ada pesan di ruang ini.<br>Tulis pesan pertama di bawah.</div>`;
-  } else if (initial && pendingFirstUnread) {
-    // Buka ruang langsung di pesan belum dibaca pertama + penanda "pesan baru".
-    const target = box.querySelector(`[data-id="${pendingFirstUnread}"]`);
-    if (target) {
-      const divider = document.createElement("div");
-      divider.className = "new-divider";
-      divider.textContent = "Pesan baru";
-      target.before(divider);
-      target.scrollIntoView({ block: "center" });
-      target.classList.add("flash");
-      setTimeout(() => target.classList.remove("flash"), 2400);
-    } else {
-      box.scrollTop = box.scrollHeight;
+  } else if (initial) {
+    // Buka ruang selalu mendarat di chat terbaru (permintaan Ridlo: jangan
+    // harus scroll panjang). Penanda "Pesan baru" tetap dipasang di pesan
+    // belum dibaca pertama, tapi tampilan tidak dilompatkan ke sana.
+    if (pendingFirstUnread) {
+      const target = box.querySelector(`[data-id="${pendingFirstUnread}"]`);
+      if (target) {
+        const divider = document.createElement("div");
+        divider.className = "new-divider";
+        divider.textContent = "Pesan baru";
+        target.before(divider);
+      }
+      pendingFirstUnread = null;
     }
-    pendingFirstUnread = null;
-  } else if (added && (initial || nearBottom)) {
-    box.scrollTop = box.scrollHeight;
+    scrollMessagesToBottom();
+  } else if (added && nearBottom) {
+    scrollMessagesToBottom();
   }
   markRead(channel, lastIdByChannel[channel] || 0);
   if (!document.hidden && unreadByChannel[channel]?.unread) {
@@ -1294,6 +1307,10 @@ document.addEventListener("contextmenu", (e) => {
   if (!e.target.closest("input,textarea,select,.token-box code")) e.preventDefault();
 });
 
+// Sentuhan/scroll manual membatalkan tempel-ke-bawah sesudah buka ruang.
+for (const ev of ["pointerdown", "wheel", "touchmove"]) {
+  $("messages").addEventListener(ev, () => { stickBottomUntil = 0; }, { passive: true });
+}
 // Tekan-lama pada bubble membuka bar aksi aplikasi sendiri.
 let longPressTimer = null;
 let longPressFiredAt = 0;
