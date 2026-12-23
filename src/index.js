@@ -514,7 +514,7 @@ export async function handleRequest(request, env) {
 
     if (path === "/sw.js" && method === "GET") {
       const sw = [
-        "const CACHE='agc-v10';",
+        "const CACHE='agc-v11';",
         "self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['/','/icon-192.png','/icon-512.png'])).then(()=>self.skipWaiting()))});",
         "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});",
         "self.addEventListener('fetch',e=>{",
@@ -522,7 +522,7 @@ export async function handleRequest(request, env) {
         "  if(e.request.method!=='GET'||u.origin!==location.origin) return;",
         "  const api=['/messages','/attachments','/presence','/tasks','/channels','/auth','/agent','/admin','/wake-check','/health','/search','/avatars','/profile'];",
         "  if(api.some(p=>u.pathname.startsWith(p))) return; // API selalu dari jaringan",
-        "  e.respondWith(fetch(e.request).then(r=>{const c=r.clone();caches.open(CACHE).then(k=>k.put(e.request,c));return r;}).catch(()=>caches.match(e.request)));",
+        "  e.respondWith(caches.match(e.request).then(cached=>{const net=fetch(e.request).then(r=>{const c=r.clone();caches.open(CACHE).then(k=>k.put(e.request,c));return r;});return cached||net;}));",
         "});",
       ].join("\n");
       return new Response(sw, { status: 200, headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-store" } });

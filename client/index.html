@@ -13,15 +13,24 @@
 <title>Agent Group Chat — Ridlo &amp; Para Muse</title>
 <style>
   :root{
-    --bg:#090c12; --panel:#11151f; --panel2:#171d2b; --line:#232b3d;
-    --text:#eef1f8; --muted:#a7b3c9; --accent:#ffb340; --accent2:#ffb340;
-    --green:#52d273; --red:#ff6b6b; --bubble-me:#4a3319; --bubble-them:#1a2132;
-    --shadow:0 18px 50px rgba(0,0,0,.45);
+    --bg:#07090f; --panel:#0e1220; --panel2:#1a2138; --panel3:#263252; --line:#2c3857;
+    --text:#f5f1e6; --muted:#abb5cb; --accent:#e8b64c; --accent2:#c98f2d;
+    --green:#52d273; --red:#ff6b6b; --bubble-me:#5a3d16; --bubble-them:#1c2438;
+    --c-ridlo:#e8b64c; --c-dabii:#57b6ff; --c-duroo:#52d273; --c-dorii:#ff8fb2;
+    --shadow:0 18px 50px rgba(0,0,0,.55);
   }
-  *{box-sizing:border-box}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  /* Rasa aplikasi: tidak ada sorotan tap, seleksi teks, atau menu tekan-lama
+     bawaan browser (yang bisa nyambung ke pencarian Google). Salin teks
+     lewat tombol Salin di bar aksi bubble. Kolom isian tetap bisa diseleksi. */
+  body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  input,textarea,select,.token-box code{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+  img{-webkit-user-drag:none}
+  button,.chan,.msg{touch-action:manipulation}
+  .msg:active{filter:brightness(1.12)}
   html,body{height:100%;width:100%;max-width:100%;overflow-x:hidden;overflow-x:clip;overscroll-behavior-x:none}
   body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--text);
-    background:radial-gradient(1000px 600px at 85% -10%,#16233d 0%,transparent 55%),
+    background:radial-gradient(1000px 600px at 85% -10%,rgba(232,182,76,.13) 0%,transparent 55%),
                radial-gradient(800px 500px at -10% 110%,#1d1830 0%,transparent 55%),var(--bg)}
   button{cursor:pointer;font:inherit;transition:filter .15s,background .15s,border-color .15s,transform .1s}
   button:active{transform:scale(.98)}
@@ -49,7 +58,7 @@
   /* ---------- app layout ---------- */
   #appView{display:none;height:100%;width:100%;max-width:100%;overflow:hidden}
   .layout{display:grid;grid-template-columns:280px minmax(0,1fr);height:100%;width:100%;max-width:100%;overflow:hidden}
-  aside{background:linear-gradient(180deg,#121826,var(--panel));border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;min-width:0;overflow-x:hidden}
+  aside{background:linear-gradient(180deg,#131a2e,var(--panel));border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;min-width:0;overflow-x:hidden}
   .brand{padding:15px 18px;border-bottom:1px solid var(--line)}
   .brand h1{margin:0;font-size:17px;letter-spacing:-.01em}
   nav{padding:12px;overflow-y:auto;overflow-x:hidden;flex:1;min-width:0}
@@ -59,8 +68,8 @@
   .chan .chan-sub{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:11.5px;line-height:1.35;color:var(--muted);font-weight:400;overflow:hidden}
   .chan .avatar{width:32px;height:32px;font-size:12px}
   .chan:hover{background:var(--panel2)}
-  .chan.active{background:rgba(255,179,64,.10);box-shadow:inset 3px 0 0 var(--accent);font-weight:600}
-  .chan .ico{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:#202839;font-size:14px;font-weight:800;flex:none;color:var(--muted)}
+  .chan.active{background:linear-gradient(90deg,rgba(232,182,76,.18),rgba(232,182,76,.05));box-shadow:inset 3px 0 0 var(--accent);font-weight:600}
+  .chan .ico{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:var(--panel3);font-size:14px;font-weight:800;flex:none;color:var(--muted)}
   .chan .ico svg{width:17px;height:17px}
   .chan.active .ico{color:var(--accent)}
   .chan.active .ico{background:rgba(255,179,64,.22)}
@@ -98,19 +107,28 @@
   .chat-head{padding:13px 20px;border-bottom:1px solid var(--line);background:rgba(17,21,31,.85);backdrop-filter:blur(8px);display:flex;align-items:center;gap:12px}
   .chat-head h2{margin:0;font-size:17px;letter-spacing:-.01em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #menuBtn{display:none;background:none;border:0;color:var(--text);border-radius:999px;padding:9px;margin-left:-6px}
-  #messages{flex:1;overflow-y:auto;overflow-x:hidden;overflow-x:clip;padding:16px 18px;display:flex;flex-direction:column;gap:8px;scroll-behavior:smooth;min-width:0;max-width:100%;touch-action:pan-y;overscroll-behavior-x:none}
+  #messages{flex:1;overflow-y:auto;overflow-x:hidden;overflow-x:clip;padding:16px 18px;display:flex;flex-direction:column;gap:8px;min-width:0;max-width:100%;touch-action:pan-y;overscroll-behavior-x:none}
   @keyframes msgIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-  .msg-row{display:flex;gap:9px;align-items:flex-start;animation:msgIn .22s ease both;min-width:0;max-width:100%}
+  .msg-row{display:flex;gap:9px;align-items:flex-start;min-width:0;max-width:100%;content-visibility:auto;contain-intrinsic-size:auto 72px}
+  .msg-row.fresh{animation:msgIn .22s ease both}
+  .msg-row.show-actions{content-visibility:visible} /* pill aksi jangan kepotong containment */
+  @media (hover:hover) and (pointer:fine){.msg-row:hover{content-visibility:visible}}
   .msg-row.me{flex-direction:row-reverse}
   .msg-row .avatar{width:28px;height:28px;font-size:11px;margin-top:2px}
-  .msg{position:relative;max-width:min(560px,78%);min-width:0;padding:8px 12px 7px;border-radius:18px 18px 18px 6px;background:linear-gradient(180deg,rgba(29,37,56,.87),rgba(26,33,50,.87));backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.05);line-height:1.5;font-size:14.5px;word-break:break-word;box-shadow:0 2px 8px rgba(0,0,0,.22)}
+  .msg{position:relative;max-width:min(560px,78%);min-width:0;padding:8px 12px 7px;border-radius:18px 18px 18px 6px;background:linear-gradient(180deg,#232e4a,#1c2438);border:1px solid rgba(255,255,255,.07);line-height:1.5;font-size:14.5px;word-break:break-word;box-shadow:0 3px 10px rgba(0,0,0,.3)}
   .msg-row.grouped{margin-top:-7px}
   .msg-row.grouped .avatar{visibility:hidden}
   .msg-row.grouped .meta{display:none}
   .msg-row.grouped .msg{border-radius:18px}
-  .date-divider{align-self:center;background:rgba(23,29,43,.85);backdrop-filter:blur(6px);border:1px solid var(--line);color:var(--muted);font-size:11.5px;font-weight:600;border-radius:999px;padding:3px 12px;margin:6px 0 2px}
+  .date-divider{align-self:center;background:#232d47;border:1px solid var(--line);color:var(--muted);font-size:11.5px;font-weight:600;border-radius:999px;padding:3px 12px;margin:6px 0 2px}
   .msg-body{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
-  .msg-row.me .msg{background:linear-gradient(180deg,rgba(90,61,30,.87),rgba(74,51,25,.87));border-color:rgba(255,179,64,.18);border-radius:18px 18px 6px 18px}
+  .msg-row.me .msg{background:linear-gradient(180deg,#6b4a1e,#503613);border-color:rgba(232,182,76,.35);border-radius:18px 18px 6px 18px}
+  .msg-row[data-sender="dabii"] .msg{background:linear-gradient(180deg,#1d3350,#182a42);border-color:rgba(87,182,255,.28)}
+  .msg-row[data-sender="duroo"] .msg{background:linear-gradient(180deg,#1d3d2c,#173024);border-color:rgba(82,210,115,.26)}
+  .msg-row[data-sender="dorii"] .msg{background:linear-gradient(180deg,#432338,#371c2e);border-color:rgba(255,143,178,.28)}
+  .msg.sending{opacity:.72}
+  .send-state{color:var(--accent);font-style:italic}
+  .retry-btn{background:none;border:0;color:var(--red);font-size:11px;font-weight:700;padding:2px 0;cursor:pointer}
   .msg .meta{font-size:11px;color:var(--muted);margin-bottom:3px;line-height:1.35}
   .msg .meta b{font-weight:700}
   .msg-row.me .meta{text-align:right}
@@ -500,6 +518,7 @@ const ICO = {
   edit: svgIco('<path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>'),
   trash: svgIco('<path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>'),
   file: svgIco('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>'),
+  copy: svgIco('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>'),
 };
 const CHANNELS = [
   { id: "group", name: "Grup Diskusi", icon: ICO.group, sub: "Ridlo + Dabii, Duroo, Dorii" },
@@ -541,6 +560,44 @@ const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 const attachmentUrls = new Map(); // attachment id -> object URL (cache sesi ini)
 const avatarVersions = {}; // nama -> updated_at foto profil (dari /presence)
 let membersByName = {}; // nama -> data presence terakhir
+let bulkRender = false; // render massal (cache/awal): tanpa animasi per baris
+const pendingSends = new Map(); // tempId -> payload kiriman optimistic
+let tempSeq = 0;
+// Cache per channel (memori + localStorage 50 pesan terakhir): pindah tab dan
+// buka aplikasi tampil seketika dari cache, sinkron delta jalan di belakang.
+const channelCache = new Map();
+try {
+  const rawCache = JSON.parse(localStorage.getItem("agc_cache_v1") || "{}");
+  for (const [k, v] of Object.entries(rawCache)) {
+    if (v && Array.isArray(v.messages)) channelCache.set(k, v);
+  }
+} catch { /* cache rusak: mulai kosong */ }
+function persistChannelCache() {
+  try { localStorage.setItem("agc_cache_v1", JSON.stringify(Object.fromEntries(channelCache))); } catch { /* penuh: abaikan */ }
+}
+function snapshotChannel(channel = activeChannel) {
+  if (channel === "tasks" || viewMode !== "normal" || channel !== activeChannel) return;
+  const msgs = [...messagesById.values()].filter((m) => m.id > 0).sort((a, b) => a.id - b.id).slice(-50);
+  if (!msgs.length) return;
+  channelCache.set(channel, { messages: msgs, pinned: pinnedMessages, lastId: lastIdByChannel[channel] || msgs[msgs.length - 1].id });
+  persistChannelCache();
+}
+function restoreChannelCache(channel) {
+  const c = channelCache.get(channel);
+  if (!c || !c.messages || !c.messages.length) return false;
+  const box = $("messages");
+  box.innerHTML = "";
+  seenIds = new Set(); messagesById = new Map(); msgSigById = new Map();
+  bulkRender = true;
+  for (const m of c.messages) { seenIds.add(m.id); upsertMessageRow(box, m); }
+  bulkRender = false;
+  lastIdByChannel[channel] = Math.max(lastIdByChannel[channel] || 0, c.lastId || 0);
+  pinnedMessages = c.pinned || [];
+  renderPinned();
+  applyGrouping();
+  box.scrollTop = box.scrollHeight;
+  return true;
+}
 
 function avatarHtml(name, dotClass) {
   const info = MEMBERS[name] || { name, color: "#8b94a7" };
@@ -692,29 +749,23 @@ function messageHtml(m) {
     `<button type="button" class="reaction-chip ${r.mine ? "mine" : ""}" data-reaction="${esc(r.emoji)}" title="${esc(r.users.map((u) => (MEMBERS[u] || { name: u }).name).join(", "))}">${esc(r.emoji)} ${r.count}</button>`
   ).join("");
   inner += `<div class="reactions">${reactions}</div>`;
-  if (!deleted) {
-    inner += `<div class="reaction-picker" data-picker="${m.id}">` +
-      REACTION_EMOJIS.map((e) => `<button type="button" data-pick="${esc(e)}" aria-label="Reaksi ${esc(e)}">${esc(e)}</button>`).join("") +
-      `</div>`;
-    inner += `<div class="msg-actions">
-      <button type="button" data-action="reply" title="Balas">${ICO.reply}Balas</button>
-      <button type="button" data-action="react" title="Reaksi">${ICO.smile}</button>
-      <button type="button" data-action="pin" title="${m.pinned_at ? "Lepas pin" : "Pin"}">${ICO.pin}</button>
-      ${me ? `<button type="button" data-action="edit" title="Edit">${ICO.edit}</button><button type="button" data-action="delete" class="danger" title="Hapus">${ICO.trash}</button>` : ""}
-    </div>`;
-  }
+  // Picker reaksi + bar aksi TIDAK dibuat di sini (ratusan node tersembunyi
+  // bikin render HP berat); dibuat saat dibutuhkan lewat ensureMessageActions().
   const edited = m.edited_at && !deleted ? `<span class="edited-label">(diedit)</span>` : "";
   const pinnedMark = m.pinned_at && !deleted ? `<span class="edited-label">terpin</span>` : "";
   const meta = me ? "" : `<div class="meta"><b style="color:${info.color}">${esc(info.name)}</b></div>`;
-  const foot = `<div class="msg-foot">${pinnedMark}${edited}<span>${fmtClock(m.created_at)}</span><span class="read-by" data-read="${m.id}">${readByHtml(m)}</span></div>`;
-  return `<div class="msg-row ${me ? "me" : ""}" data-id="${m.id}">${avatarHtml(m.sender)}<div class="msg ${deleted ? "deleted" : ""}">${meta}${inner}${foot}</div></div>`;
+  const sendState = m._failed
+    ? `<button type="button" class="retry-btn" data-retry="${m.id}">gagal terkirim — ketuk untuk kirim ulang</button>`
+    : m._sending ? `<span class="send-state">mengirim…</span>` : "";
+  const foot = `<div class="msg-foot">${pinnedMark}${edited}<span>${fmtClock(m.created_at)}</span>${sendState}<span class="read-by" data-read="${m.id}">${readByHtml(m)}</span></div>`;
+  return `<div class="msg-row ${me ? "me" : ""}" data-id="${m.id}" data-sender="${esc(m.sender)}">${avatarHtml(m.sender)}<div class="msg ${deleted ? "deleted" : ""}${m._sending ? " sending" : ""}">${meta}${inner}${foot}</div></div>`;
 }
 
 function msgSignature(m) {
   // read_by SENGAJA tidak masuk: ack/read agent mengubah read_by banyak pesan
   // sekaligus; kalau masuk signature, semua baris itu diganti total dan layar
   // terasa refresh. Read receipt diupdate terpisah lewat updateReadReceipt().
-  return JSON.stringify([m.body, m.edited_at, m.deleted_at, m.pinned_at, m.reactions, m.attachment?.id, avatarVersions[m.sender] || 0]);
+  return JSON.stringify([m.body, m.edited_at, m.deleted_at, m.pinned_at, m.reactions, m.attachment?.id, avatarVersions[m.sender] || 0, Boolean(m._sending), Boolean(m._failed)]);
 }
 
 function renderPinned() {
@@ -788,6 +839,25 @@ async function markRead(channel, upToId) {
   } catch { lastReadSent[channel] = 0; /* coba lagi di polling berikutnya */ }
 }
 
+function ensureMessageActions(row) {
+  if (!row || row.querySelector(".msg-actions")) return;
+  const m = messagesById.get(Number(row.dataset.id));
+  if (!m || m.deleted_at || m.id < 0) return;
+  const me = m.sender === "ridlo";
+  const html = `<div class="reaction-picker" data-picker="${m.id}">` +
+    REACTION_EMOJIS.map((e) => `<button type="button" data-pick="${esc(e)}" aria-label="Reaksi ${esc(e)}">${esc(e)}</button>`).join("") +
+    `</div><div class="msg-actions">
+      <button type="button" data-action="reply" title="Balas">${ICO.reply}Balas</button>
+      <button type="button" data-action="react" title="Reaksi">${ICO.smile}</button>
+      <button type="button" data-action="pin" title="${m.pinned_at ? "Lepas pin" : "Pin"}">${ICO.pin}</button>
+      ${m.body ? `<button type="button" data-action="copy" title="Salin teks">${ICO.copy}Salin</button>` : ""}
+      ${me ? `<button type="button" data-action="edit" title="Edit">${ICO.edit}</button><button type="button" data-action="delete" class="danger" title="Hapus">${ICO.trash}</button>` : ""}
+    </div>`;
+  const foot = row.querySelector(".msg-foot");
+  if (foot) foot.insertAdjacentHTML("beforebegin", html);
+  else row.querySelector(".msg")?.insertAdjacentHTML("beforeend", html);
+}
+
 function upsertMessageRow(box, m) {
   messagesById.set(m.id, m);
   const sig = msgSignature(m);
@@ -801,7 +871,7 @@ function upsertMessageRow(box, m) {
     msgSigById.set(m.id, sig);
     const row = box.querySelector(`[data-id="${m.id}"]`);
     if (wasGrouped) row.classList.add("grouped");
-    if (wasShowActions) row.classList.add("show-actions");
+    if (wasShowActions) { ensureMessageActions(row); row.classList.add("show-actions"); }
     if (wasPickerOpen) row.querySelector(".reaction-picker")?.classList.add("open");
     hydrateAttachments(row);
     return false;
@@ -810,7 +880,9 @@ function upsertMessageRow(box, m) {
   if (empty) empty.remove();
   box.insertAdjacentHTML("beforeend", messageHtml(m));
   msgSigById.set(m.id, sig);
-  hydrateAttachments(box.querySelector(`[data-id="${m.id}"]`));
+  const newRow = box.querySelector(`[data-id="${m.id}"]`);
+  if (!bulkRender) newRow.classList.add("fresh");
+  hydrateAttachments(newRow);
   return true;
 }
 
@@ -842,18 +914,23 @@ function applyGrouping() {
   }
 }
 
-async function loadMessages(initial = false) {
+async function loadMessages(initial = false, full = false) {
   if (activeChannel === "tasks" || viewMode === "around") return;
   const channel = activeChannel;
-  // Jendela pesan terakhir: awal 100, polling 50. Pesan lebih lama bisa
-  // dicapai lewat pencarian (lompat ke jendela around).
-  const query = `/messages?channel=${encodeURIComponent(channel)}&recent=${initial ? 100 : 50}`;
+  // Polling hemat: delta saja (after=last_id, biasanya kosong). Sinkron penuh
+  // recent=50 berkala (full) untuk edit/reaksi/read receipt/pin pesan lama.
+  const lastId = lastIdByChannel[channel] || 0;
+  const useDelta = !initial && !full && lastId > 0;
+  const query = useDelta
+    ? `/messages?channel=${encodeURIComponent(channel)}&after=${lastId}&limit=100`
+    : `/messages?channel=${encodeURIComponent(channel)}&recent=50`;
   const data = await api(query);
   if (channel !== activeChannel || viewMode === "around") return;
   const box = $("messages");
-  if (initial) { box.innerHTML = ""; seenIds = new Set(); messagesById = new Map(); msgSigById = new Map(); }
+  if (initial && !messagesById.size) { box.innerHTML = ""; seenIds = new Set(); messagesById = new Map(); msgSigById = new Map(); }
   const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 220;
   let added = 0;
+  bulkRender = initial;
   for (const m of data.messages) {
     lastIdByChannel[channel] = Math.max(lastIdByChannel[channel] || 0, m.id);
     const isNew = !seenIds.has(m.id);
@@ -861,9 +938,10 @@ async function loadMessages(initial = false) {
     if (upsertMessageRow(box, m)) added++;
     if (isNew && !firstLoad && m.sender !== "ridlo") notifyNew(m);
   }
+  bulkRender = false;
   pinnedMessages = data.pinned || [];
   renderPinned();
-  if (initial || added) applyGrouping();
+  if (initial || added || full) applyGrouping();
   if (!box.children.length) {
     box.innerHTML = `<div class="empty">Belum ada pesan di ruang ini.<br>Tulis pesan pertama di bawah.</div>`;
   } else if (initial && pendingFirstUnread) {
@@ -889,6 +967,7 @@ async function loadMessages(initial = false) {
     unreadByChannel[channel] = { unread: 0, mentions: 0 };
     renderChannels();
   }
+  snapshotChannel(channel);
 }
 
 // Lompat ke satu pesan (dari hasil search / pin / kutipan reply): tampilkan
@@ -913,10 +992,12 @@ async function jumpToMessage(channel, id) {
   seenIds = new Set();
   messagesById = new Map();
   msgSigById = new Map();
+  bulkRender = true;
   for (const m of data.messages) {
     seenIds.add(m.id);
     upsertMessageRow(box, m);
   }
+  bulkRender = false;
   pinnedMessages = data.pinned || [];
   renderPinned();
   applyGrouping();
@@ -999,9 +1080,9 @@ async function poll() {
     if (activeChannel === "tasks") {
       if (pollCount % 3 === 1) await loadTasks();
     } else {
-      await loadMessages(false);
+      await loadMessages(false, pollCount % 10 === 0);
     }
-    if (pollCount % 5 === 1) { await loadPresence(); await loadChannels(); }
+    if (pollCount % 5 === 1) await Promise.allSettled([loadPresence(), loadChannels()]);
     firstLoad = false;
     setConnState(true);
   } catch (e) { setConnState(false); /* jaringan putus sesaat; coba lagi di polling berikutnya */ }
@@ -1029,8 +1110,11 @@ function switchChannel(id) {
     ? "Broadcast untuk Dabii, Duroo, dan Dorii…"
     : "Tulis pesan…";
   renderChannels();
+  if (!isTasks && !restoreChannelCache(id)) {
+    // Ruang belum ada cache-nya: kosongkan tampilan ruang sebelumnya.
+    $("messages").innerHTML = ""; seenIds = new Set(); messagesById = new Map(); msgSigById = new Map();
+  } // tampil seketika dari cache, sinkron di belakang
   loadMessages(true).catch(() => {});
-  loadPresence().catch(() => {});
   if (isTasks) loadTasks().catch(() => {});
 }
 
@@ -1039,6 +1123,8 @@ function showApp() {
   $("appView").style.display = "block";
   renderChannels();
   switchChannel("group");
+  loadChannels().catch(() => {});
+  loadPresence().catch(() => {});
   clearInterval(pollTimer);
   pollTimer = setInterval(poll, 1000);
 }
@@ -1046,6 +1132,8 @@ function showApp() {
 function logout(message) {
   session = "";
   localStorage.removeItem(LS.session);
+  localStorage.removeItem("agc_cache_v1");
+  channelCache.clear();
   clearInterval(pollTimer);
   $("appView").style.display = "none";
   $("loginView").style.display = "flex";
@@ -1194,11 +1282,57 @@ $("jumpBackBtn").addEventListener("click", () => {
   viewMode = "normal";
   $("jumpBar").classList.remove("open");
   firstLoad = true;
+  if (!restoreChannelCache(activeChannel)) {
+    $("messages").innerHTML = ""; seenIds = new Set(); messagesById = new Map(); msgSigById = new Map();
+  }
   loadMessages(true).catch(() => {});
 });
 
+// Menu konteks bawaan browser dimatikan di seluruh aplikasi (kecuali kolom
+// isian): tekan-lama tidak boleh memunculkan seleksi teks / pencarian Google.
+document.addEventListener("contextmenu", (e) => {
+  if (!e.target.closest("input,textarea,select,.token-box code")) e.preventDefault();
+});
+
+// Tekan-lama pada bubble membuka bar aksi aplikasi sendiri.
+let longPressTimer = null;
+let longPressFiredAt = 0;
+$("messages").addEventListener("pointerdown", (e) => {
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  const row = e.target.closest("[data-id]");
+  if (!row || Number(row.dataset.id) < 0) return;
+  if (e.target.closest("[data-action],[data-pick],[data-reaction],.att-img,.att-file")) return;
+  const startX = e.clientX, startY = e.clientY;
+  clearTimeout(longPressTimer);
+  longPressTimer = setTimeout(() => {
+    longPressFiredAt = Date.now();
+    document.querySelectorAll(".msg-row.show-actions").forEach((el) => el.classList.remove("show-actions"));
+    ensureMessageActions(row);
+    row.classList.add("show-actions");
+    if (navigator.vibrate) navigator.vibrate(10);
+  }, 450);
+  const cancel = (ev) => {
+    if (ev.type === "pointermove" &&
+        Math.abs(ev.clientX - startX) < 10 && Math.abs(ev.clientY - startY) < 10) return;
+    clearTimeout(longPressTimer);
+    $("messages").removeEventListener("pointermove", cancel);
+    $("messages").removeEventListener("pointerup", cancel);
+    $("messages").removeEventListener("pointercancel", cancel);
+  };
+  $("messages").addEventListener("pointermove", cancel);
+  $("messages").addEventListener("pointerup", cancel);
+  $("messages").addEventListener("pointercancel", cancel);
+});
+
 // Satu handler delegasi untuk semua tombol di dalam daftar pesan.
+$("messages").addEventListener("mouseover", (e) => {
+  const row = e.target.closest?.("[data-id]");
+  if (row) ensureMessageActions(row);
+});
 $("messages").addEventListener("click", async (e) => {
+  if (Date.now() - longPressFiredAt < 600) return; // klik sisa tekan-lama: abaikan
+  const retry = e.target.closest("[data-retry]");
+  if (retry) { sendOptimistic(Number(retry.dataset.retry)); return; }
   const quote = e.target.closest("[data-quote]");
   if (quote) {
     const targetId = Number(quote.dataset.quote);
@@ -1226,6 +1360,7 @@ $("messages").addEventListener("click", async (e) => {
   const chip = e.target.closest("[data-reaction]");
   const actionBtn = e.target.closest("[data-action]");
   if (!pick && !chip && !actionBtn && !e.target.closest(".att-img,.att-file")) {
+    ensureMessageActions(row);
     const wasOpen = row.classList.contains("show-actions");
     document.querySelectorAll(".msg-row.show-actions").forEach((el) => el.classList.remove("show-actions"));
     if (!wasOpen) row.classList.add("show-actions");
@@ -1245,14 +1380,31 @@ $("messages").addEventListener("click", async (e) => {
     }
     if (!actionBtn) return;
     const action = actionBtn.dataset.action;
-    if (action === "reply") setReplyMode(m);
+    if (action === "copy") {
+      try { await navigator.clipboard.writeText(m.body || ""); }
+      catch {
+        const ta = document.createElement("textarea");
+        ta.value = m.body || "";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+      }
+      const label = actionBtn.innerHTML;
+      actionBtn.innerHTML = "Tersalin";
+      setTimeout(() => { actionBtn.innerHTML = label; }, 1200);
+    }
+    else if (action === "reply") setReplyMode(m);
     else if (action === "edit") setEditMode(m);
     else if (action === "react") {
       row.querySelector(".reaction-picker")?.classList.toggle("open");
     } else if (action === "pin") {
       const data = await api(`/messages/${id}/pin`, { method: "POST", body: {} });
       upsertMessageRow($("messages"), data.message);
-      if (viewMode === "normal") await loadMessages(false);
+      pinnedMessages = pinnedMessages.filter((x) => x.id !== id);
+      if (data.message.pinned_at) pinnedMessages.unshift(data.message);
+      renderPinned();
+      snapshotChannel();
     } else if (action === "delete") {
       if (!confirm("Hapus pesan ini? Isinya hilang untuk semua orang.")) return;
       const data = await api(`/messages/${id}`, { method: "DELETE" });
@@ -1373,6 +1525,46 @@ $("composerInput").addEventListener("paste", (e) => {
   if (files.length) { e.preventDefault(); addPendingFiles(files); }
 });
 
+async function sendOptimistic(tempId) {
+  const payload = pendingSends.get(tempId);
+  if (!payload) return;
+  const temp = messagesById.get(tempId);
+  if (temp && payload.channel === activeChannel) {
+    temp._sending = true; temp._failed = false;
+    upsertMessageRow($("messages"), temp);
+  }
+  try {
+    const data = await api("/messages", {
+      method: "POST",
+      body: { channel: payload.channel, body: payload.body, reply_to_id: payload.reply_to_id },
+    });
+    pendingSends.delete(tempId);
+    if (payload.channel === activeChannel && viewMode === "normal") {
+      document.querySelector(`[data-id="${tempId}"]`)?.remove();
+      messagesById.delete(tempId); msgSigById.delete(tempId);
+      seenIds.add(data.message.id);
+      lastIdByChannel[payload.channel] = Math.max(lastIdByChannel[payload.channel] || 0, data.message.id);
+      upsertMessageRow($("messages"), data.message);
+      applyGrouping();
+      snapshotChannel(payload.channel);
+    } else {
+      const c = channelCache.get(payload.channel);
+      if (c) {
+        c.messages = [...c.messages.filter((x) => x.id !== data.message.id), data.message].slice(-50);
+        c.lastId = Math.max(c.lastId || 0, data.message.id);
+        persistChannelCache();
+      }
+    }
+  } catch (err) {
+    const t = messagesById.get(tempId);
+    if (t && payload.channel === activeChannel) {
+      t._sending = false; t._failed = true;
+      upsertMessageRow($("messages"), t);
+      applyGrouping();
+    }
+  }
+}
+
 $("composer").addEventListener("submit", async (e) => {
   e.preventDefault();
   const text = $("composerInput").value.trim();
@@ -1380,18 +1572,38 @@ $("composer").addEventListener("submit", async (e) => {
   if (!text && !files.length) return;
   if (editingId && files.length) { alert("Lagi mode edit: hapus lampiran dulu, atau batalkan editnya."); return; }
   const replyToId = replyTo?.id ?? null;
+  if (!editingId && !files.length) {
+    // Optimistic send: bubble tampil seketika (<100 ms), POST jalan di
+    // belakang, respons server menggantikan bubble sementara. Tanpa fetch ulang.
+    const channel = activeChannel;
+    const tempId = -(++tempSeq);
+    const temp = {
+      id: tempId, channel, sender: "ridlo", body: text, created_at: Date.now(),
+      reply_to: replyTo ? { id: replyTo.id, sender: replyTo.sender, body: replyTo.body, deleted: Boolean(replyTo.deleted_at) } : null,
+      reactions: [], read_by: [], _sending: true,
+    };
+    pendingSends.set(tempId, { channel, body: text, reply_to_id: replyToId });
+    $("composerInput").value = "";
+    $("mentionSuggest").classList.remove("open");
+    clearComposerMode();
+    upsertMessageRow($("messages"), temp);
+    applyGrouping();
+    $("messages").scrollTop = $("messages").scrollHeight;
+    sendOptimistic(tempId);
+    return;
+  }
   $("sendBtn").disabled = true;
   $("sendBtn").textContent = files.length ? "Mengirim…" : "Kirim";
   try {
     if (editingId) {
-      await api("/messages/" + editingId, { method: "PATCH", body: { body: text } });
-    } else if (!files.length) {
-      await api("/messages", { method: "POST", body: { channel: activeChannel, body: text, reply_to_id: replyToId } });
+      const data = await api("/messages/" + editingId, { method: "PATCH", body: { body: text } });
+      upsertMessageRow($("messages"), data.message);
+      applyGrouping();
     } else {
       // Satu pesan per file; teks + kutipan reply ikut di file pertama.
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
-        await api("/messages", {
+        const data = await api("/messages", {
           method: "POST",
           body: {
             channel: activeChannel,
@@ -1404,13 +1616,17 @@ $("composer").addEventListener("submit", async (e) => {
             },
           },
         });
+        seenIds.add(data.message.id);
+        lastIdByChannel[activeChannel] = Math.max(lastIdByChannel[activeChannel] || 0, data.message.id);
+        upsertMessageRow($("messages"), data.message);
       }
+      applyGrouping();
     }
     $("composerInput").value = "";
     pendingFiles = [];
     renderPendingFiles();
     clearComposerMode();
-    await loadMessages(false);
+    snapshotChannel();
     $("messages").scrollTop = $("messages").scrollHeight;
   } catch (err) {
     alert("Gagal mengirim: " + err.message);
@@ -1685,10 +1901,13 @@ $("copyTokenBtn").addEventListener("click", async () => {
 renderNotifyBtn();
 
 // ---------- boot ----------
-if (server) { $("serverUrl").value = server; checkAuthStatus(); }
+if (server) { $("serverUrl").value = server; }
 if (server && session) {
-  // Saved login: session tersimpan di perangkat ini, langsung masuk tanpa password.
-  api("/channels").then(showApp).catch(() => logout(""));
+  // Saved login: tampilkan aplikasi + cache seketika, validasi sesi jalan di
+  // belakang (401 dari api() otomatis logout). Tidak menunggu jaringan.
+  showApp();
+} else if (server) {
+  checkAuthStatus();
 }
 
 // ---------- PWA: install + service worker ----------

@@ -829,3 +829,36 @@ test("foto profil: agent pasang miliknya, tampil di presence dan /avatars", asyn
   assert.ok(members.find((m) => m.name === "dabii").avatar_updated_at);
   assert.equal(members.find((m) => m.name === "duroo").avatar_updated_at, null);
 });
+
+test("paket P0 performa+tema: optimistic, cache channel, polling delta, SW stale-while-revalidate", async () => {
+  const env = makeEnv();
+  let res = await handleRequest(req("/"), env);
+  assert.equal(res.status, 200);
+  const html = await res.text();
+  // Optimistic send + status gagal/kirim ulang, tanpa fetch ulang setelah kirim.
+  assert.match(html, /sendOptimistic/);
+  assert.match(html, /mengirim…/);
+  assert.match(html, /data-retry/);
+  // Cache per channel di localStorage + tampil instan saat pindah tab/boot.
+  assert.match(html, /agc_cache_v1/);
+  assert.match(html, /restoreChannelCache/);
+  // Polling delta after=last_id, sinkron penuh recent=50 berkala.
+  assert.match(html, /after=\$\{lastId\}/);
+  assert.match(html, /recent=50/);
+  assert.doesNotMatch(html, /recent=\$\{initial \? 100 : 50\}/);
+  // Render ringan: tidak ada blur per bubble, aksi/picker dibuat lazy.
+  assert.doesNotMatch(html, /\.msg\{[^}]*backdrop-filter/);
+  assert.match(html, /content-visibility:auto/);
+  assert.match(html, /ensureMessageActions/);
+  // Tema gelap elegan aksen emas + tint identitas per Muse.
+  assert.match(html, /--accent:#e8b64c/);
+  assert.match(html, /data-sender="dabii"/);
+  assert.match(html, /data-sender="dorii"/);
+
+  res = await handleRequest(req("/sw.js"), env);
+  assert.equal(res.status, 200);
+  const sw = await res.text();
+  assert.match(sw, /agc-v11/);
+  // Stale-while-revalidate: cache dulu, jaringan memperbarui di belakang.
+  assert.match(sw, /return cached\|\|net/);
+});
