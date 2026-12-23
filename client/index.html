@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0e14">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -25,11 +25,13 @@
                radial-gradient(800px 500px at -10% 110%,#1d1830 0%,transparent 55%),var(--bg)}
   button{cursor:pointer;font:inherit;transition:filter .15s,background .15s,border-color .15s,transform .1s}
   button:active{transform:scale(.98)}
+  button:focus-visible,a:focus-visible,label.file-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   input,textarea,select{overflow-x:hidden;font:inherit;color:var(--text);background:#0d1119;border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%;transition:border-color .15s,box-shadow .15s}
   input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,179,64,.18)}
-  ::-webkit-scrollbar{width:8px;height:8px}
+  ::-webkit-scrollbar{width:5px;height:5px}
   ::-webkit-scrollbar-thumb{background:#2a3449;border-radius:99px}
   ::-webkit-scrollbar-track{background:transparent}
+  @media (hover:none){::-webkit-scrollbar{width:0;height:0} #messages,.modal-card,nav{scrollbar-width:none}}
 
   /* ---------- login ---------- */
   #loginView{min-height:100%;display:flex;align-items:center;justify-content:center;padding:20px}
@@ -54,15 +56,16 @@
   nav h2{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:16px 6px 8px}
   .chan{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;color:var(--text);
     padding:9px 10px;border-radius:12px;font-size:15px;min-height:52px}
-  .chan .chan-sub{display:block;font-size:12px;color:var(--muted);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chan .chan-sub{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:11.5px;line-height:1.35;color:var(--muted);font-weight:400;overflow:hidden}
   .chan .avatar{width:32px;height:32px;font-size:12px}
   .chan:hover{background:var(--panel2)}
-  .chan.active{background:linear-gradient(90deg,rgba(255,179,64,.16),var(--panel2));box-shadow:inset 3px 0 0 var(--accent);font-weight:600}
+  .chan.active{background:rgba(255,179,64,.10);box-shadow:inset 3px 0 0 var(--accent);font-weight:600}
   .chan .ico{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:#202839;font-size:14px;font-weight:800;flex:none;color:var(--muted)}
   .chan .ico svg{width:17px;height:17px}
   .chan.active .ico{color:var(--accent)}
   .chan.active .ico{background:rgba(255,179,64,.22)}
-  .member{display:flex;align-items:center;gap:10px;padding:7px 10px;font-size:14px;border-radius:12px}
+  .member{display:flex;align-items:center;gap:10px;padding:5px 10px;font-size:14px;border-radius:12px}
+  .member .avatar{width:30px;height:30px;font-size:12px}
   .member:hover{background:var(--panel2)}
   .member .who{min-width:0}
   .member .who b{font-weight:600}
@@ -75,51 +78,58 @@
   .dot.rest{background:#c9a86a}
   .member small{display:block;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
   .member small .act{color:var(--accent)}
-  .side-foot{padding:10px 12px;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:7px}
-  .side-foot #installBtn{grid-column:1/-1}
-  .side-foot .btn-ghost{padding:8px 4px;font-size:12.5px;white-space:nowrap;min-height:40px;display:inline-flex;align-items:center;justify-content:center;gap:5px}
-  .side-foot .btn-ghost svg{width:15px;height:15px;flex:none}
-  #logoutBtn{color:var(--red);border-color:rgba(255,107,107,.35);background:rgba(255,107,107,.07)}
-  #logoutBtn:hover{border-color:var(--red)}
+  .side-foot{padding:8px 10px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
+  .side-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:1px solid transparent;color:var(--text);border-radius:11px;padding:8px 10px;min-height:46px}
+  .side-item:hover{background:var(--panel2)}
+  .side-item .grow{flex:1;min-width:0}
+  .side-item b{display:block;font-size:14px;font-weight:600}
+  .side-item small{display:block;font-size:11.5px;color:var(--muted);line-height:1.35}
+  .side-item .chev{color:var(--muted);font-size:17px;flex:none}
+  .side-item .side-action{font-size:12px;font-weight:700;color:var(--accent);flex:none}
+  .side-item.primary{background:rgba(255,179,64,.1);border-color:rgba(255,179,64,.32)}
+  .side-item.primary:hover{background:rgba(255,179,64,.16)}
+  #logoutBtn{color:var(--red);margin-top:4px}
+  #logoutBtn small{color:rgba(255,107,107,.78)}
+  #logoutBtn:hover{background:rgba(255,107,107,.08)}
   .btn-ghost{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:11px;padding:9px}
   .btn-ghost:hover{border-color:var(--accent)}
 
   main{display:flex;flex-direction:column;min-width:0;min-height:0;max-width:100%;overflow:hidden}
   .chat-head{padding:13px 20px;border-bottom:1px solid var(--line);background:rgba(17,21,31,.85);backdrop-filter:blur(8px);display:flex;align-items:center;gap:12px}
   .chat-head h2{margin:0;font-size:17px;letter-spacing:-.01em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #menuBtn{display:none;background:none;border:1px solid var(--line);color:var(--text);border-radius:9px;padding:7px 11px}
-  #messages{flex:1;overflow-y:auto;overflow-x:hidden;overflow-x:clip;padding:18px 20px;display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth;min-width:0;max-width:100%;touch-action:pan-y;overscroll-behavior-x:none}
+  #menuBtn{display:none;background:none;border:0;color:var(--text);border-radius:999px;padding:9px;margin-left:-6px}
+  #messages{flex:1;overflow-y:auto;overflow-x:hidden;overflow-x:clip;padding:16px 18px;display:flex;flex-direction:column;gap:8px;scroll-behavior:smooth;min-width:0;max-width:100%;touch-action:pan-y;overscroll-behavior-x:none}
   @keyframes msgIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
   .msg-row{display:flex;gap:9px;align-items:flex-start;animation:msgIn .22s ease both;min-width:0;max-width:100%}
   .msg-row.me{flex-direction:row-reverse}
-  .msg-row .avatar{width:30px;height:30px;font-size:12px;margin-top:1px}
-  .msg{position:relative;max-width:min(640px,calc(100% - 39px));min-width:0;padding:8px 12px;border-radius:16px 16px 16px 6px;background:linear-gradient(180deg,#1d2538,var(--bubble-them));border:1px solid var(--line);line-height:1.45;font-size:15px;word-break:break-word;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+  .msg-row .avatar{width:28px;height:28px;font-size:11px;margin-top:2px}
+  .msg{position:relative;max-width:min(560px,78%);min-width:0;padding:8px 12px 7px;border-radius:18px 18px 18px 6px;background:linear-gradient(180deg,rgba(29,37,56,.87),rgba(26,33,50,.87));backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.05);line-height:1.5;font-size:14.5px;word-break:break-word;box-shadow:0 2px 8px rgba(0,0,0,.22)}
   .msg-row.grouped{margin-top:-7px}
   .msg-row.grouped .avatar{visibility:hidden}
   .msg-row.grouped .meta{display:none}
-  .msg-row.grouped .msg{border-radius:16px}
-  .date-divider{align-self:center;background:var(--panel2);border:1px solid var(--line);color:var(--muted);font-size:11.5px;font-weight:600;border-radius:999px;padding:3px 12px;margin:6px 0 2px}
+  .msg-row.grouped .msg{border-radius:18px}
+  .date-divider{align-self:center;background:rgba(23,29,43,.85);backdrop-filter:blur(6px);border:1px solid var(--line);color:var(--muted);font-size:11.5px;font-weight:600;border-radius:999px;padding:3px 12px;margin:6px 0 2px}
   .msg-body{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
-  .msg-row.me .msg{background:linear-gradient(180deg,#5a3d1e,var(--bubble-me));border-color:#7a5526;border-radius:16px 16px 6px 16px}
-  .msg .meta{font-size:11.5px;color:var(--muted);margin-bottom:2px;line-height:1.35}
+  .msg-row.me .msg{background:linear-gradient(180deg,rgba(90,61,30,.87),rgba(74,51,25,.87));border-color:rgba(255,179,64,.18);border-radius:18px 18px 6px 18px}
+  .msg .meta{font-size:11px;color:var(--muted);margin-bottom:3px;line-height:1.35}
   .msg .meta b{font-weight:700}
   .msg-row.me .meta{text-align:right}
-  .msg .read-by{font-size:11px;color:var(--accent);margin-top:2px;text-align:right;line-height:1.3}
+  .msg-foot{display:flex;align-items:center;justify-content:flex-end;gap:6px;font-size:10.5px;color:var(--muted);margin-top:3px;line-height:1.3}
+  .msg .read-by{color:var(--accent);white-space:nowrap}
   .msg .read-by:empty{display:none}
   .msg .read-by .read-names{display:none;color:var(--muted)}
   .msg-row.show-actions .read-by .read-names{display:inline}
-  .msg-row:not(.me) .read-by{color:var(--muted);text-align:left}
   .empty{color:var(--muted);text-align:center;margin:auto;line-height:1.6}
   .new-divider{display:flex;align-items:center;gap:10px;color:var(--accent);font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin:4px 0}
   .new-divider::before,.new-divider::after{content:"";flex:1;border-top:1px solid rgba(255,179,64,.45)}
-  .composer{padding:12px 20px;border-top:1px solid var(--line);background:rgba(17,21,31,.9)}
-  .composer .row{display:flex;gap:10px;align-items:flex-end}
-  .composer textarea{flex:1;min-width:0;resize:none;max-height:140px;min-height:46px;border-radius:14px;padding:12px 14px;line-height:1.4}
-  .composer button{background:var(--accent);color:#171106;border:0;border-radius:14px;padding:0 16px;height:46px;font-weight:700;flex:none;display:inline-flex;align-items:center;gap:7px}
+  .composer{padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:rgba(17,21,31,.88);backdrop-filter:blur(10px)}
+  .composer .row{display:flex;gap:8px;align-items:flex-end}
+  .composer textarea{flex:1;min-width:0;resize:none;max-height:140px;min-height:46px;border-radius:23px;padding:12px 16px;line-height:1.4;background:#1a2338;border-color:#33415e;box-shadow:0 4px 14px rgba(0,0,0,.3);font-size:16px}
+  .composer button{background:rgba(255,179,64,.16);color:var(--accent);border:1px solid rgba(255,179,64,.45);border-radius:999px;padding:0 18px;height:46px;font-weight:700;flex:none;display:inline-flex;align-items:center;gap:7px}
   .composer button svg{width:16px;height:16px}
-  .composer button:hover{filter:brightness(1.06)}
+  .composer button:hover{background:rgba(255,179,64,.26)}
   .composer button:disabled{opacity:.55;cursor:wait}
-  .composer .attach-btn{background:var(--panel2);color:var(--muted);border:1px solid var(--line);box-shadow:none;padding:0;width:46px;justify-content:center}
+  .composer .attach-btn{background:transparent;color:var(--muted);border:0;box-shadow:none;padding:0;width:44px;justify-content:center}
   .composer .attach-btn:hover{color:var(--text);border-color:var(--accent)}
   .composer .attach-btn svg{width:19px;height:19px}
   .attach-preview{display:none;flex-wrap:wrap;gap:8px;margin-bottom:10px}
@@ -143,14 +153,14 @@
   .unread-badge{background:var(--accent);color:#171106;font-size:11px;font-weight:800;border-radius:999px;min-width:20px;height:20px;display:grid;place-items:center;padding:0 6px;flex:none}
   .unread-badge.mention{background:var(--text);color:#10131c}
   .chat-head .head-spacer{flex:1}
-  .head-btn{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:7px 11px;font-size:14px}
+  .head-btn{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:14px}
   .head-btn:hover{border-color:var(--accent)}
-  .head-btn{display:inline-flex;align-items:center;gap:6px;min-height:40px}
+  .head-btn{display:inline-flex;align-items:center;gap:6px;min-height:44px}
   .head-btn svg{width:16px;height:16px}
   #connState{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);white-space:nowrap}
   #connState .cdot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px rgba(82,210,115,.16)}
   #connState.off .cdot{background:var(--red);box-shadow:0 0 0 3px rgba(255,107,107,.16)}
-  @media (max-width:520px){#connState .ctext{display:none}}
+  @media (max-width:520px){#connState{font-size:11.5px} #searchBtn .search-label{display:none} #searchBtn{padding:7px 10px}}
   #searchBar{display:none;padding:10px 20px;border-bottom:1px solid var(--line);background:rgba(17,21,31,.9)}
   #searchBar.open{display:block}
   #searchResults{margin-top:8px;max-height:40vh;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:6px}
@@ -214,25 +224,47 @@
   .badge{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:#202839;color:var(--accent)}
   .badge.selesai{color:var(--green)}
 
-  /* background modal */
-  #bgModal{display:none;position:fixed;inset:0;background:rgba(4,6,10,.72);align-items:center;justify-content:center;padding:18px;z-index:20}
-  .bg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;margin:14px 0 6px}
-  .bg-swatch{height:72px;border-radius:14px;border:1px solid var(--line);color:var(--text);display:flex;align-items:flex-end;padding:8px;font-size:12.5px;font-weight:600;text-align:left;text-shadow:0 1px 4px rgba(0,0,0,.8)}
+  /* modal umum: kepala + kaki tetap, tengah yang scroll */
+  #bgModal,#pairModal,#passwordModal{display:none;position:fixed;inset:0;background:rgba(4,6,10,.6);align-items:center;justify-content:center;padding:14px;z-index:20}
+  #bgModal{background:rgba(4,6,10,.26);align-items:flex-end;padding:10px}
+  #bgModal .modal-card{max-width:560px;max-height:min(68dvh,calc(100dvh - 20px));background:rgba(17,21,31,.95);backdrop-filter:blur(12px)}
+  .modal-card{width:100%;max-width:520px;background:var(--panel);border:1px solid var(--line);border-radius:20px;max-height:calc(100dvh - 28px);display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow)}
+  .modal-head{display:flex;align-items:flex-start;gap:12px;padding:18px 20px 8px;flex:none}
+  .modal-head h2{flex:1;min-width:0;margin:0;font-size:19px;letter-spacing:-.01em}
+  .modal-x{flex:none;width:44px;height:44px;margin:-8px -8px 0 0;border-radius:50%;border:0;background:var(--panel2);color:var(--muted);font-size:16px;line-height:1;display:grid;place-items:center}
+  .modal-x:hover{color:var(--text)}
+  .modal-body{overflow-y:auto;overflow-x:hidden;padding:4px 20px 16px;min-height:0}
+  .modal-foot{flex:none;padding:12px 20px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+  .modal-close{width:100%;padding:12px;min-height:46px}
+  .modal-card p{color:var(--muted);line-height:1.55;font-size:14px}
+  .bg-active{font-size:13px;color:var(--accent);font-weight:600;margin:10px 0 0}
+  .active-check{display:none;font-size:12px;font-weight:800;color:#171106;background:var(--accent);border-radius:999px;padding:2px 9px;flex:none}
+  .active-check.show{display:inline-block}
+  .bg-row select{width:auto;flex:none;padding:9px 10px}
+  .bg-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:14px 0 6px}
+  .bg-swatch{position:relative;height:64px;border-radius:13px;border:1px solid var(--line);color:var(--text);display:flex;align-items:flex-end;padding:8px;font-size:12.5px;font-weight:600;text-align:left;text-shadow:0 1px 4px rgba(0,0,0,.8)}
   .bg-swatch.selected{outline:2px solid var(--accent);outline-offset:2px}
+  .bg-swatch.selected::after{content:"✓";position:absolute;top:6px;right:6px;width:20px;height:20px;border-radius:50%;background:var(--accent);color:#171106;font-size:12px;font-weight:800;display:grid;place-items:center;text-shadow:none}
   .bg-row{display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap}
   .bg-row label{font-size:13.5px;color:var(--muted)}
-  .bg-row input[type=color]{width:52px;height:42px;padding:4px;border-radius:10px;cursor:pointer}
+  .bg-row input[type=color]{width:44px;height:44px;padding:0;border-radius:50%;cursor:pointer;border:2px solid var(--line);background:none;flex:none}
+  .bg-row input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+  .bg-row input[type=color]::-webkit-color-swatch{border:0;border-radius:50%}
+  .bg-row input[type=color]::-moz-color-swatch{border:0;border-radius:50%}
+  .file-btn{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:10px 14px;color:var(--text);font-size:14px;cursor:pointer;flex:none}
+  .file-btn:hover{border-color:var(--accent)}
+  #bgFileName{color:var(--muted);font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .bg-row input[type=range]{flex:1;min-width:140px;padding:0;accent-color:var(--accent)}
   .bg-row .btn-ghost{padding:9px 14px}
 
-  /* pairing modal */
-  #pairModal{display:none;position:fixed;inset:0;background:rgba(4,6,10,.72);align-items:center;justify-content:center;padding:18px;z-index:20}
-  .modal-card{width:100%;max-width:520px;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:24px;max-height:90vh;overflow-y:auto;overflow-x:hidden}
-  .modal-card h2{margin:0 0 6px}
-  .modal-card p{color:var(--muted);line-height:1.55;font-size:14px}
-  .pair-row{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+  /* pairing */
+  .pair-row{display:flex;align-items:flex-start;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
   .pair-row .grow{flex:1;min-width:0}
-  .pair-row button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:8px 12px}
+  .pair-row button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:10px 13px;font-size:13.5px;flex:none;min-height:44px}
+  .pair-row button.replace{border-color:rgba(255,179,64,.6);color:var(--accent)}
+  .pair-row .grow small{display:block;color:var(--muted);font-size:12.5px;line-height:1.45;margin-top:2px}
+  .pair-row .grow small.token-on{color:var(--green)}
+  .pair-row .grow small.token-warn{color:var(--accent)}
   .token-box{display:none;margin-top:14px;background:#0e121b;border:1px dashed var(--accent);border-radius:12px;padding:14px}
   .token-box code{display:block;word-break:break-all;font-size:13px;margin:8px 0;color:var(--accent)}
   .warn{color:var(--accent);font-size:13px;line-height:1.5}
@@ -247,9 +279,16 @@
     #menuBtn{display:block}
     .task-form{grid-template-columns:1fr}
     #messages{padding:14px 12px}
-    .composer{padding:10px 12px}
-    .chat-head{padding:11px 14px}
-    .msg{max-width:calc(100% - 39px)}
+    .composer{padding:10px 10px calc(10px + env(safe-area-inset-bottom))}
+    .chat-head{padding:10px 14px}
+    .msg{max-width:82%}
+    #pairModal,#passwordModal{align-items:flex-end;padding:0}
+    #bgModal{padding:0}
+    .modal-card{max-width:none;border-radius:22px 22px 0 0;border-bottom:0;max-height:88dvh}
+    #bgModal .modal-card{max-height:66dvh}
+    .modal-head{padding:16px 18px 6px}
+    .modal-body{padding:4px 18px 14px}
+    .modal-foot{padding:12px 18px calc(12px + env(safe-area-inset-bottom))}
   }
 </style>
 </head>
@@ -283,15 +322,14 @@
       <nav>
         <h2>Ruang</h2>
         <div id="channelList"></div>
-        <h2>Anggota</h2>
-        <div id="memberList"></div>
       </nav>
       <div class="side-foot">
-        <button class="btn-ghost" id="installBtn" type="button" style="display:none">Install aplikasi</button>
-        <button class="btn-ghost" id="bgBtn" type="button">Background</button>
-        <button class="btn-ghost" id="pairBtn" type="button">Pairing</button>
-        <button class="btn-ghost" id="notifyBtn" type="button">Notif</button>
-        <button class="btn-ghost" id="logoutBtn" type="button">Keluar</button>
+        <button class="side-item" id="installBtn" type="button" style="display:none"><span class="grow"><b>Install aplikasi</b><small>Pasang di layar utama HP</small></span><span class="chev">›</span></button>
+        <button class="side-item primary" id="bgBtn" type="button"><span class="grow"><b>Background</b><small>Preset, warna, atau gambar sendiri</small></span><span class="chev">›</span></button>
+        <button class="side-item" id="pairBtn" type="button"><span class="grow"><b>Pairing token</b><small>Token Dabii, Duroo, dan Dorii</small></span><span class="chev">›</span></button>
+        <button class="side-item" id="passwordBtn" type="button"><span class="grow"><b>Ganti password</b><small>Password masuk aplikasi ini</small></span><span class="chev">›</span></button>
+        <button class="side-item" id="notifyBtn" type="button"></button>
+        <button class="side-item" id="logoutBtn" type="button"><span class="grow"><b>Keluar</b><small>Akhiri sesi di perangkat ini</small></span></button>
       </div>
     </aside>
     <div id="scrim"></div>
@@ -302,7 +340,7 @@
         <h2 id="chatTitle">Grup Diskusi</h2>
         <span class="head-spacer"></span>
         <span id="connState" title="Status koneksi realtime"><span class="cdot"></span><span class="ctext">Terhubung</span></span>
-        <button class="head-btn" id="searchBtn" type="button" aria-label="Cari pesan" title="Cari pesan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>Cari</button>
+        <button class="head-btn" id="searchBtn" type="button" aria-label="Cari pesan" title="Cari pesan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span class="search-label">Cari</span></button>
       </div>
       <div id="searchBar">
         <input id="searchInput" type="search" placeholder="Cari pesan di semua ruang… (minimal 2 huruf)" autocomplete="off">
@@ -351,56 +389,95 @@
 
 <div id="bgModal" role="dialog" aria-modal="true" aria-labelledby="bgTitle">
   <div class="modal-card">
-    <h2 id="bgTitle">Pengaturan background</h2>
-    <p>Pilih tampilan latar ruang chat. Pilihan tersimpan otomatis di perangkat ini saja, jadi HP dan PC bisa beda background.</p>
-    <div class="bg-grid" id="bgGrid"></div>
-    <div class="bg-row">
-      <label for="bgColor">Warna sendiri</label>
-      <input type="color" id="bgColor" value="#14213d">
-      <button class="btn-ghost" id="bgColorBtn" type="button">Pakai warna ini</button>
+    <div class="modal-head">
+      <h2 id="bgTitle">Pengaturan background</h2>
+      <button class="modal-x" type="button" data-close="bgModal" aria-label="Tutup">✕</button>
     </div>
-    <div class="bg-row">
-      <label for="bgFile">Gambar sendiri</label>
-      <input type="file" id="bgFile" accept="image/*" style="flex:1;min-width:180px">
+    <div class="modal-body">
+      <p style="margin:0">Pilih latar ruang chat — hasilnya langsung terlihat di belakang lembar ini. Tersimpan di perangkat ini saja, jadi HP dan PC bisa beda.</p>
+      <p class="bg-active" id="bgActive"></p>
+      <div class="bg-grid" id="bgGrid"></div>
+      <div class="bg-row">
+        <label for="bgColor">Warna sendiri</label>
+        <input type="color" id="bgColor" value="#14213d" aria-label="Pilih warna background">
+        <span style="color:var(--muted);font-size:13px">langsung terpasang saat dipilih</span>
+        <span class="active-check" id="bgColorCheck">✓ Aktif</span>
+      </div>
+      <div class="bg-row">
+        <span style="font-size:13.5px;color:var(--muted)">Gambar sendiri</span>
+        <label class="file-btn" for="bgFile" tabindex="0">Pilih gambar</label>
+        <span id="bgFileName">belum ada gambar</span>
+        <span class="active-check" id="bgFileCheck">✓ Aktif</span>
+        <input type="file" id="bgFile" accept="image/*" hidden>
+      </div>
+      <div class="bg-row">
+        <label for="bgPos">Posisi gambar</label>
+        <select id="bgPos" aria-label="Posisi potong gambar background">
+          <option value="center">Tengah</option>
+          <option value="top">Atas</option>
+          <option value="bottom">Bawah</option>
+        </select>
+        <span style="color:var(--muted);font-size:13px">bagian gambar yang dipertahankan saat terpotong layar</span>
+      </div>
+      <div class="bg-row">
+        <label for="bgDim">Kegelapan <span id="bgDimVal">0%</span></label>
+        <input type="range" id="bgDim" min="0" max="85" step="5" value="0">
+      </div>
+      <p class="warn" id="bgMsg" role="status"></p>
+      <div class="bg-row">
+        <button class="btn-ghost" id="bgResetBtn" type="button">Reset ke bawaan</button>
+      </div>
     </div>
-    <div class="bg-row">
-      <label for="bgDim">Kegelapan <span id="bgDimVal">0%</span></label>
-      <input type="range" id="bgDim" min="0" max="85" step="5" value="0">
+    <div class="modal-foot">
+      <button class="btn-ghost modal-close" id="closeBgBtn" type="button">Tutup</button>
     </div>
-    <p class="warn" id="bgMsg" role="alert"></p>
-    <div class="bg-row">
-      <button class="btn-ghost" id="bgResetBtn" type="button">Reset ke bawaan</button>
-    </div>
-    <button class="btn-primary" id="closeBgBtn" type="button">Tutup</button>
   </div>
 </div>
 
 <div id="pairModal" role="dialog" aria-modal="true" aria-labelledby="pairTitle">
   <div class="modal-card">
-    <h2 id="pairTitle">Pairing token Muse</h2>
-    <p>Setiap Muse punya token sendiri. Buat token di sini, lalu masukkan lewat jalur koneksi aman (custom connector) di Muse tersebut. Membuat token baru otomatis mencabut token lama agent itu.</p>
-    <div id="pairRows"></div>
-    <div class="token-box" id="tokenBox">
-      <strong id="tokenFor"></strong>
-      <code id="tokenValue"></code>
-      <p class="warn">Token ini hanya ditampilkan SEKALI dan tidak bisa dilihat lagi. Jangan kirim lewat chat biasa. Tutup jendela ini setelah token tersimpan di Muse yang bersangkutan.</p>
-      <button class="btn-ghost" id="copyTokenBtn" type="button">Salin token</button>
+    <div class="modal-head">
+      <h2 id="pairTitle">Pairing token Muse</h2>
+      <button class="modal-x" type="button" data-close="pairModal" aria-label="Tutup">✕</button>
     </div>
+    <div class="modal-body">
+      <p style="margin:0">Setiap Muse punya token sendiri. Buat token di sini, lalu masukkan lewat jalur koneksi aman (custom connector) di Muse tersebut.</p>
+      <div id="pairRows"></div>
+      <div class="token-box" id="tokenBox">
+        <strong id="tokenFor"></strong>
+        <code id="tokenValue"></code>
+        <p class="warn">Token ini hanya ditampilkan SEKALI dan tidak bisa dilihat lagi. Jangan kirim lewat chat biasa. Tutup jendela ini setelah token tersimpan di Muse yang bersangkutan.</p>
+        <button class="btn-ghost" id="copyTokenBtn" type="button">Salin token</button>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn-ghost modal-close" id="closePairBtn" type="button">Tutup</button>
+    </div>
+  </div>
+</div>
 
-    <h2 style="margin-top:26px">Ganti password aplikasi</h2>
-    <p>Password baru minimal 8 karakter. Setelah diganti, semua sesi lama dicabut dan browser ini otomatis memakai sesi baru.</p>
-    <form id="changePasswordForm">
-      <label for="currentPassword" style="display:block;font-size:13px;color:var(--muted);margin:12px 0 6px">Password saat ini</label>
-      <input id="currentPassword" type="password" autocomplete="current-password" required>
-      <label for="newPassword" style="display:block;font-size:13px;color:var(--muted);margin:12px 0 6px">Password baru</label>
-      <input id="newPassword" type="password" autocomplete="new-password" minlength="8" required>
-      <label for="newPasswordConfirm" style="display:block;font-size:13px;color:var(--muted);margin:12px 0 6px">Ulangi password baru</label>
-      <input id="newPasswordConfirm" type="password" autocomplete="new-password" minlength="8" required>
-      <button class="btn-ghost" type="submit" id="changePasswordBtn" style="width:100%;margin-top:16px">Ganti password</button>
-      <div id="changePasswordMsg" role="alert" style="font-size:14px;min-height:20px;margin-top:10px"></div>
-    </form>
-
-    <button class="btn-primary" id="closePairBtn" type="button">Tutup</button>
+<div id="passwordModal" role="dialog" aria-modal="true" aria-labelledby="passwordTitle">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 id="passwordTitle">Ganti password aplikasi</h2>
+      <button class="modal-x" type="button" data-close="passwordModal" aria-label="Tutup">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="margin:0">Password baru minimal 8 karakter. Setelah diganti, semua sesi lama dicabut dan browser ini otomatis memakai sesi baru.</p>
+      <form id="changePasswordForm">
+        <label for="currentPassword" style="display:block;font-size:13px;color:var(--muted);margin:14px 0 6px">Password saat ini</label>
+        <input id="currentPassword" type="password" autocomplete="current-password" required>
+        <label for="newPassword" style="display:block;font-size:13px;color:var(--muted);margin:12px 0 6px">Password baru</label>
+        <input id="newPassword" type="password" autocomplete="new-password" minlength="8" required>
+        <label for="newPasswordConfirm" style="display:block;font-size:13px;color:var(--muted);margin:12px 0 6px">Ulangi password baru</label>
+        <input id="newPasswordConfirm" type="password" autocomplete="new-password" minlength="8" required>
+        <button class="btn-ghost" type="submit" id="changePasswordBtn" style="width:100%;margin-top:16px;min-height:46px">Ganti password</button>
+        <div id="changePasswordMsg" role="alert" style="font-size:14px;min-height:20px;margin-top:10px"></div>
+      </form>
+    </div>
+    <div class="modal-foot">
+      <button class="btn-ghost modal-close" id="closePasswordBtn" type="button">Tutup</button>
+    </div>
   </div>
 </div>
 
@@ -552,6 +629,7 @@ function renderChannels() {
 }
 
 function renderMembers(members) {
+  if (!$("memberList")) return; // status anggota tampil di baris DM, tidak didobel
   const html = members.map((m) => {
     const info = MEMBERS[m.name] || { name: m.name, color: "#8b94a7" };
     return `<div class="member">
@@ -625,12 +703,11 @@ function messageHtml(m) {
       ${me ? `<button type="button" data-action="edit" title="Edit">${ICO.edit}</button><button type="button" data-action="delete" class="danger" title="Hapus">${ICO.trash}</button>` : ""}
     </div>`;
   }
-  const edited = m.edited_at && !deleted ? ` <span class="edited-label">(diedit)</span>` : "";
-  const pinnedMark = m.pinned_at && !deleted ? ` <span class="edited-label">· terpin</span>` : "";
-  const meta = me
-    ? `${fmtClock(m.created_at)}${edited}${pinnedMark}`
-    : `<b style="color:${info.color}">${esc(info.name)}</b> · ${fmtClock(m.created_at)}${edited}${pinnedMark}`;
-  return `<div class="msg-row ${me ? "me" : ""}" data-id="${m.id}">${avatarHtml(m.sender)}<div class="msg ${deleted ? "deleted" : ""}"><div class="meta">${meta}</div>${inner}<div class="read-by" data-read="${m.id}">${readByHtml(m)}</div></div></div>`;
+  const edited = m.edited_at && !deleted ? `<span class="edited-label">(diedit)</span>` : "";
+  const pinnedMark = m.pinned_at && !deleted ? `<span class="edited-label">terpin</span>` : "";
+  const meta = me ? "" : `<div class="meta"><b style="color:${info.color}">${esc(info.name)}</b></div>`;
+  const foot = `<div class="msg-foot">${pinnedMark}${edited}<span>${fmtClock(m.created_at)}</span><span class="read-by" data-read="${m.id}">${readByHtml(m)}</span></div>`;
+  return `<div class="msg-row ${me ? "me" : ""}" data-id="${m.id}">${avatarHtml(m.sender)}<div class="msg ${deleted ? "deleted" : ""}">${meta}${inner}${foot}</div></div>`;
 }
 
 function msgSignature(m) {
@@ -1364,11 +1441,26 @@ $("scrim").addEventListener("click", () => {
   $("scrim").classList.remove("show");
 });
 $("logoutBtn").addEventListener("click", () => logout(""));
+function renderNotifyBtn() {
+  const perm = "Notification" in window ? Notification.permission : "unsupported";
+  const state = perm === "granted" ? ["Aktif", ""]
+    : perm === "denied" ? ["Ditolak browser", "Info"]
+    : perm === "unsupported" ? ["Tidak didukung browser ini", ""]
+    : ["Belum aktif", "Aktifkan"];
+  $("notifyBtn").innerHTML =
+    `<span class="grow"><b>Notifikasi</b><small>Status: ${state[0]}</small></span>` +
+    (state[1] ? `<span class="side-action">${state[1]}</span>` : "");
+}
 $("notifyBtn").addEventListener("click", async () => {
   if (!("Notification" in window)) { alert("Browser ini tidak mendukung notifikasi."); return; }
-  const perm = await Notification.requestPermission();
-  $("notifyBtn").textContent = perm === "granted" ? "Notif aktif" : "Notif ditolak";
+  if (Notification.permission === "denied") {
+    alert("Notifikasi ditolak browser. Aktifkan lagi lewat pengaturan situs di browser.");
+    return;
+  }
+  await Notification.requestPermission();
+  renderNotifyBtn();
 });
+renderNotifyBtn();
 
 // ---------- background ----------
 const BG_LS = "agc_background";
@@ -1402,13 +1494,33 @@ function applyBackground() {
   document.body.style.background = `${overlay},${base}`;
   document.body.style.backgroundSize = `auto,${size}`;
   document.body.style.backgroundRepeat = repeat;
-  document.body.style.backgroundPosition = "center";
+  document.body.style.backgroundPosition = ["top", "bottom"].includes(bgState.pos) ? bgState.pos : "center";
   document.body.style.backgroundAttachment = "fixed";
   const dimInput = $("bgDim"), dimVal = $("bgDimVal");
   if (dimInput) dimInput.value = String(dim);
   if (dimVal) dimVal.textContent = dim + "%";
-  document.querySelectorAll(".bg-swatch").forEach((el) =>
-    el.classList.toggle("selected", bgState.kind === "preset" && el.dataset.bg === bgState.value));
+  document.querySelectorAll(".bg-swatch").forEach((el) => {
+    const active = bgState.kind === "preset" && el.dataset.bg === bgState.value;
+    el.classList.toggle("selected", active);
+    el.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+  const activeLine = $("bgActive");
+  if (activeLine) {
+    activeLine.textContent = bgState.kind === "image"
+      ? "Aktif: gambar sendiri" + (bgState.name ? " — " + bgState.name : "")
+      : bgState.kind === "color"
+        ? "Aktif: warna sendiri " + String(bgState.value || "").toUpperCase()
+        : "Aktif: preset " + (BG_PRESETS.find((x) => x.id === bgState.value) || BG_PRESETS[0]).name;
+  }
+  $("bgColorCheck")?.classList.toggle("show", bgState.kind === "color");
+  $("bgFileCheck")?.classList.toggle("show", bgState.kind === "image");
+  if (bgState.kind === "color" && $("bgColor")) $("bgColor").value = bgState.value;
+  if ($("bgFileName")) {
+    $("bgFileName").textContent = bgState.kind === "image"
+      ? (bgState.name || "gambar tersimpan di perangkat ini")
+      : "belum ada gambar";
+  }
+  if ($("bgPos")) $("bgPos").value = ["top", "bottom"].includes(bgState.pos) ? bgState.pos : "center";
 }
 function saveBackground() {
   try {
@@ -1425,7 +1537,7 @@ function renderBgPresets() {
     `<button type="button" class="bg-swatch" data-bg="${p.id}" style="background:${p.css};background-size:${p.size}">${p.name}</button>`).join("");
   document.querySelectorAll(".bg-swatch").forEach((el) =>
     el.addEventListener("click", () => {
-      bgState = { ...bgState, kind: "preset", value: el.dataset.bg };
+      bgState = { ...bgState, kind: "preset", value: el.dataset.bg, name: "" };
       applyBackground(); saveBackground();
     }));
 }
@@ -1436,8 +1548,17 @@ $("bgBtn").addEventListener("click", () => {
 });
 $("closeBgBtn").addEventListener("click", () => { $("bgModal").style.display = "none"; });
 $("bgModal").addEventListener("click", (e) => { if (e.target === $("bgModal")) $("bgModal").style.display = "none"; });
-$("bgColorBtn").addEventListener("click", () => {
-  bgState = { ...bgState, kind: "color", value: $("bgColor").value };
+$("bgColor").addEventListener("input", () => {
+  const hex = $("bgColor").value;
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const bright = (0.299 * r + 0.587 * g + 0.114 * b) > 150;
+  bgState = { ...bgState, kind: "color", value: hex, name: "",
+    dim: bright ? Math.max(Number(bgState.dim) || 0, 45) : bgState.dim };
+  applyBackground(); saveBackground();
+  if (bright) $("bgMsg").textContent = "Warna terang: kegelapan dinaikkan ke " + bgState.dim + "% supaya teks tetap terbaca. Geser sendiri kalau mau.";
+});
+$("bgPos").addEventListener("change", () => {
+  bgState = { ...bgState, pos: $("bgPos").value };
   applyBackground(); saveBackground();
 });
 $("bgDim").addEventListener("input", () => {
@@ -1445,12 +1566,22 @@ $("bgDim").addEventListener("input", () => {
   applyBackground(); saveBackground();
 });
 $("bgResetBtn").addEventListener("click", () => {
-  bgState = { kind: "preset", value: "bawaan", dim: 0 };
+  bgState = { kind: "preset", value: "bawaan", dim: 0, name: "", pos: "center" };
   applyBackground(); saveBackground();
 });
 $("bgFile").addEventListener("change", () => {
   const file = $("bgFile").files && $("bgFile").files[0];
   if (!file) return;
+  if (!file.type.startsWith("image/")) {
+    $("bgMsg").textContent = "Gagal: berkas itu bukan gambar. Pilih berkas gambar (JPG, PNG, atau WebP).";
+    return;
+  }
+  if (file.size > 12 * 1024 * 1024) {
+    $("bgMsg").textContent = "Gagal: gambar " + fmtSize(file.size) + " terlalu besar. Maksimal 12 MB.";
+    return;
+  }
+  $("bgMsg").textContent = "Memproses gambar…";
+  $("bgFileName").textContent = file.name;
   const img = new Image();
   const url = URL.createObjectURL(file);
   img.onload = () => {
@@ -1461,23 +1592,39 @@ $("bgFile").addEventListener("change", () => {
     canvas.height = Math.max(1, Math.round(img.height * scale));
     canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
     const prev = bgState;
-    bgState = { kind: "image", value: canvas.toDataURL("image/jpeg", 0.82), dim: Math.max(Number(prev.dim) || 0, 35) };
-    if (saveBackground()) applyBackground();
-    else { bgState = prev; applyBackground(); }
+    bgState = { kind: "image", value: canvas.toDataURL("image/jpeg", 0.82), name: file.name,
+      pos: prev.pos || "center", dim: Math.max(Number(prev.dim) || 0, 35) };
+    if (saveBackground()) {
+      applyBackground();
+      $("bgMsg").textContent = "Berhasil: gambar terpasang. Kegelapan minimal 35% supaya teks terbaca; atur posisi potong dan kegelapan di atas.";
+    } else { bgState = prev; applyBackground(); }
   };
-  img.onerror = () => { URL.revokeObjectURL(url); $("bgMsg").textContent = "Gambar itu tidak bisa dibaca. Coba gambar lain."; };
+  img.onerror = () => { URL.revokeObjectURL(url); $("bgMsg").textContent = "Gagal: gambar itu tidak bisa dibaca. Coba gambar lain."; };
   img.src = url;
 });
 applyBackground();
 
 // ---------- pairing ----------
-function renderPairRows() {
-  $("pairRows").innerHTML = ["dabii", "duroo", "dorii"].map((agent) => `
+async function renderPairRows() {
+  let status = null;
+  try {
+    const data = await api("/admin/pairing-tokens");
+    status = Object.fromEntries((data.tokens || []).map((t) => [t.agent, t]));
+  } catch { status = null; /* server lama: status tidak diketahui */ }
+  $("pairRows").innerHTML = ["dabii", "duroo", "dorii"].map((agent) => {
+    const t = status ? status[agent] : null;
+    const line = !status
+      ? `<small>Status token tidak bisa dimuat.</small><small class="token-warn">Membuat token baru langsung mencabut token lama.</small>`
+      : t && t.has_token
+        ? `<small class="token-on">● Token aktif · dibuat ${fmtTime(t.created_at)}${t.last_seen_at ? " · terakhir dipakai " + ago(t.last_seen_at) : " · belum pernah dipakai"}</small><small class="token-warn">Membuat token baru langsung mencabut token aktif ini.</small>`
+        : `<small>○ Belum ada token aktif.</small>`;
+    return `
     <div class="pair-row">
       ${avatarHtml(agent)}
-      <span class="grow"><strong>${MEMBERS[agent].name}</strong></span>
-      <button type="button" data-pair="${agent}">Buat token baru</button>
-    </div>`).join("");
+      <span class="grow"><strong>${MEMBERS[agent].name}</strong>${line}</span>
+      <button type="button" data-pair="${agent}" class="${t && t.has_token ? "replace" : ""}">Buat token baru</button>
+    </div>`;
+  }).join("");
   document.querySelectorAll("[data-pair]").forEach((el) =>
     el.addEventListener("click", async () => {
       const agent = el.dataset.pair;
@@ -1487,19 +1634,55 @@ function renderPairRows() {
         $("tokenFor").textContent = "Token " + MEMBERS[agent].name;
         $("tokenValue").textContent = data.token;
         $("tokenBox").style.display = "block";
+        renderPairRows();
       } catch (err) { alert(err.message); }
     }));
 }
-$("pairBtn").addEventListener("click", () => { renderPairRows(); $("pairModal").style.display = "flex"; });
-$("closePairBtn").addEventListener("click", () => {
+function closeSidebar() {
+  $("sidebar").classList.remove("open");
+  $("scrim").classList.remove("show");
+}
+function closePairModal() {
   $("pairModal").style.display = "none";
   $("tokenBox").style.display = "none";
   $("tokenValue").textContent = "";
+}
+$("pairBtn").addEventListener("click", () => {
+  closeSidebar();
+  $("pairRows").innerHTML = `<p>Memuat status token…</p>`;
+  $("pairModal").style.display = "flex";
+  renderPairRows();
 });
+$("closePairBtn").addEventListener("click", closePairModal);
+$("passwordBtn").addEventListener("click", () => {
+  closeSidebar();
+  $("passwordModal").style.display = "flex";
+});
+$("closePasswordBtn").addEventListener("click", () => { $("passwordModal").style.display = "none"; });
+for (const id of ["pairModal", "passwordModal"]) {
+  $(id).addEventListener("click", (e) => {
+    if (e.target !== $(id)) return;
+    if (id === "pairModal") closePairModal();
+    else $(id).style.display = "none";
+  });
+}
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  $("bgModal").style.display = "none";
+  closePairModal();
+  $("passwordModal").style.display = "none";
+});
+document.querySelectorAll("[data-close]").forEach((el) =>
+  el.addEventListener("click", () => {
+    $(el.dataset.close).style.display = "none";
+    if (el.dataset.close === "pairModal") closePairModal();
+  }));
 $("copyTokenBtn").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText($("tokenValue").textContent); $("copyTokenBtn").textContent = "Tersalin"; }
   catch { alert("Salin manual token di atas."); }
 });
+
+renderNotifyBtn();
 
 // ---------- boot ----------
 if (server) { $("serverUrl").value = server; checkAuthStatus(); }
@@ -1513,7 +1696,7 @@ let installPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
   installPrompt = e;
-  $("installBtn").style.display = "block";
+  $("installBtn").style.display = "flex";
 });
 $("installBtn").addEventListener("click", async () => {
   if (!installPrompt) return;

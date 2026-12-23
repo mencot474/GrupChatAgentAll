@@ -514,7 +514,7 @@ export async function handleRequest(request, env) {
 
     if (path === "/sw.js" && method === "GET") {
       const sw = [
-        "const CACHE='agc-v8';",
+        "const CACHE='agc-v10';",
         "self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['/','/icon-192.png','/icon-512.png'])).then(()=>self.skipWaiting()))});",
         "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});",
         "self.addEventListener('fetch',e=>{",
@@ -648,6 +648,23 @@ export async function handleRequest(request, env) {
       await env.DB.prepare("DELETE FROM sessions").run();
       const session = await createSession(env);
       return json(request, env, 200, { ok: true, ...session, user: "ridlo" });
+    }
+
+    if (path === "/admin/pairing-tokens" && method === "GET") {
+      if (auth.kind !== "ridlo") return json(request, env, 403, { ok: false, error: "hanya Ridlo" });
+      const { results } = await env.DB.prepare(
+        "SELECT agent, created_at, last_seen_at FROM agent_tokens"
+      ).all();
+      const byAgent = Object.fromEntries(results.map((r) => [r.agent, r]));
+      return json(request, env, 200, {
+        ok: true,
+        tokens: AGENTS.map((agent) => ({
+          agent,
+          has_token: Boolean(byAgent[agent]),
+          created_at: byAgent[agent]?.created_at ?? null,
+          last_seen_at: byAgent[agent]?.last_seen_at ?? null,
+        })),
+      });
     }
 
     if (path === "/admin/pairing-tokens" && method === "POST") {

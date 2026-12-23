@@ -45,6 +45,9 @@ function mockDb() {
       if (q.startsWith("SELECT agent FROM agent_tokens")) {
         return db.agent_tokens.find((r) => r.token_hash === args[0]) || null;
       }
+      if (q.startsWith("SELECT agent, created_at, last_seen_at FROM agent_tokens")) {
+        return db.agent_tokens.map((r) => ({ agent: r.agent, created_at: r.created_at, last_seen_at: r.last_seen_at }));
+      }
       if (q.startsWith("INSERT INTO sessions")) {
         db.sessions.push({ token_hash: args[0], user_name: args[1], created_at: args[2], expires_at: args[3] });
         return { meta: { changes: 1 } };
@@ -415,6 +418,17 @@ test("alur penuh: login, pairing, grup, inbox, ack, DM, tugas, presence", async 
   const { token: dabiiToken } = await res.json();
   assert.ok(dabiiToken.startsWith("agc_dabii_"));
   assert.equal(env.DB._data.agent_tokens[0].token_hash, await sha256Hex(dabiiToken));
+
+  // Status token aktif untuk Ridlo (tanpa hash/token), agent tidak boleh lihat.
+  res = await handleRequest(req("/admin/pairing-tokens", { token: session }), env);
+  assert.equal(res.status, 200);
+  const tokenStatus = (await res.json()).tokens;
+  assert.deepEqual(tokenStatus.map((x) => [x.agent, x.has_token]),
+    [["dabii", true], ["duroo", false], ["dorii", false]]);
+  assert.ok(tokenStatus[0].created_at > 0);
+  assert.equal(JSON.stringify(tokenStatus).includes("token_hash"), false);
+  res = await handleRequest(req("/admin/pairing-tokens", { token: dabiiToken }), env);
+  assert.equal(res.status, 403);
 
   // Ridlo broadcast + DM ke Duroo (Dabii tidak boleh lihat DM itu).
   await handleRequest(req("/messages", { method: "POST", token: session, body: { channel: "broadcast", body: "Halo bertiga", sender: "dabii" } }), env);
