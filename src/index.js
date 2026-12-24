@@ -149,15 +149,31 @@ async function authenticate(request, env) {
   return null;
 }
 
+// Hemat kuota tulis D1 (gratis: baris tertulis per hari terbatas): presence
+// hanya ditulis maks sekali per 45 detik per nama per isolate. Perubahan
+// status/activity tetap langsung ditulis supaya indikator "sibuk" tidak telat.
+// last_seen_at jadi kasar ±45 detik; ambang online di /presence 3 menit.
+const PRESENCE_WRITE_INTERVAL_MS = 45 * 1000;
+const presenceWrites = new Map(); // name -> { at, status, activity }
+const tokenSeenWrites = new Map(); // agent -> at (agent_tokens.last_seen_at, 5 menit)
 async function touchPresence(env, name, status = "online", activity = null) {
   const now = Date.now();
+  const prev = presenceWrites.get(name);
+  const changed = !prev || prev.status !== status ||
+    (activity !== null && prev.activity !== activity);
+  if (!changed && now - prev.at < PRESENCE_WRITE_INTERVAL_MS) return;
+  presenceWrites.set(name, {
+    at: now, status,
+    activity: activity !== null ? activity : (prev?.activity ?? ""),
+  });
   // activity null = pertahankan aktivitas lama; string (termasuk "") = ganti.
   await env.DB.prepare(
     "INSERT INTO presence (name, last_seen_at, status, activity) VALUES (?, ?, ?, COALESCE(?, '')) " +
     "ON CONFLICT(name) DO UPDATE SET last_seen_at = excluded.last_seen_at, status = excluded.status, " +
     "activity = CASE WHEN ? IS NULL THEN presence.activity ELSE excluded.activity END"
   ).bind(name, now, status, activity, activity).run();
-  if (AGENTS.includes(name)) {
+  if (AGENTS.includes(name) && now - (tokenSeenWrites.get(name) || 0) >= 5 * 60 * 1000) {
+    tokenSeenWrites.set(name, now);
     await env.DB.prepare("UPDATE agent_tokens SET last_seen_at = ? WHERE agent = ?").bind(now, name).run();
   }
 }
@@ -206,11 +222,21 @@ export const REACTION_EMOJIS = ["👍", "❤️", "😂", "🎉", "👀", "🔥"
 const MSG_COLUMNS =
   "id, channel, sender, body, created_at, reply_to_id, edited_at, deleted_at, pinned_at, pinned_by";
 
-let wave2Ready = false;
+let wave2Promise = null;
 // Skema 2A dibuat Worker sendiri (seperti lampiran) supaya deploy tidak
 // bergantung urutan migration remote. Migration 0004 tetap dicatat di repo.
-async function ensureWave2Schema(env) {
-  if (wave2Ready) return;
+// Promise di-memoize: request dingin bersamaan berbagi satu kali jalan,
+// bukan masing-masing menjalankan PRAGMA/CREATE (hemat baca+tulis D1).
+function ensureWave2Schema(env) {
+  if (!wave2Promise) {
+    wave2Promise = ensureWave2SchemaOnce(env).catch((err) => {
+      wave2Promise = null; // gagal (mis. kuota habis): coba lagi request berikutnya
+      throw err;
+    });
+  }
+  return wave2Promise;
+}
+async function ensureWave2SchemaOnce(env) {
   const { results } = await env.DB.prepare("PRAGMA table_info(messages)").all();
   const cols = new Set(results.map((r) => r.name));
   const adds = [
@@ -236,21 +262,33 @@ async function ensureWave2Schema(env) {
   await env.DB.prepare(
     "CREATE INDEX IF NOT EXISTS idx_messages_channel_pinned ON messages (channel, pinned_at)"
   ).run();
-  wave2Ready = true;
+  // Hemat kuota (migration 0006): watermark ack per agent untuk wake-check
+  // ringan + indeks pendukung query unread/read-receipt.
+  await env.DB.prepare(
+    "CREATE TABLE IF NOT EXISTS ack_watermarks (" +
+    "agent TEXT PRIMARY KEY, acked_up_to INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)"
+  ).run();
+  await env.DB.prepare(
+    "CREATE INDEX IF NOT EXISTS idx_acks_message_id ON acks (message_id)"
+  ).run();
+  await env.DB.prepare(
+    "CREATE INDEX IF NOT EXISTS idx_messages_channel_id ON messages (channel, id)"
+  ).run();
 }
 
 // Foto profil tiap anggota. Gambar kecil (maks 512 KB) disimpan base64 di D1;
 // disajikan lewat GET /avatars/<nama> supaya <img> bisa memuatnya tanpa token.
 export const MAX_AVATAR_BYTES = 512 * 1024;
 const AVATAR_MIMES = new Set(["image/png", "image/jpeg", "image/webp"]);
-let profilesReady = false;
-async function ensureProfilesSchema(env) {
-  if (profilesReady) return;
-  await env.DB.prepare(
-    "CREATE TABLE IF NOT EXISTS profiles (" +
-    "name TEXT PRIMARY KEY, mime TEXT NOT NULL, data_base64 TEXT NOT NULL, updated_at INTEGER NOT NULL)"
-  ).run();
-  profilesReady = true;
+let profilesPromise = null;
+function ensureProfilesSchema(env) {
+  if (!profilesPromise) {
+    profilesPromise = env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS profiles (" +
+      "name TEXT PRIMARY KEY, mime TEXT NOT NULL, data_base64 TEXT NOT NULL, updated_at INTEGER NOT NULL)"
+    ).run().catch((err) => { profilesPromise = null; throw err; });
+  }
+  return profilesPromise;
 }
 
 export function parseMentions(body) {
@@ -377,9 +415,17 @@ async function attachReadBy(env, channel, messages) {
 
 // ---------- lampiran file/gambar ----------
 
-let attachmentTablesReady = false;
-async function ensureAttachmentTables(env) {
-  if (attachmentTablesReady) return;
+let attachmentTablesPromise = null;
+function ensureAttachmentTables(env) {
+  if (!attachmentTablesPromise) {
+    attachmentTablesPromise = ensureAttachmentTablesOnce(env).catch((err) => {
+      attachmentTablesPromise = null;
+      throw err;
+    });
+  }
+  return attachmentTablesPromise;
+}
+async function ensureAttachmentTablesOnce(env) {
   await env.DB.prepare(
     "CREATE TABLE IF NOT EXISTS attachments (" +
     "id INTEGER PRIMARY KEY AUTOINCREMENT, message_id INTEGER NOT NULL, " +
@@ -393,7 +439,6 @@ async function ensureAttachmentTables(env) {
   await env.DB.prepare(
     "CREATE INDEX IF NOT EXISTS idx_attachments_message_id ON attachments (message_id)"
   ).run();
-  attachmentTablesReady = true;
 }
 
 function sanitizeAttachmentName(name) {
@@ -467,6 +512,29 @@ async function attachAttachments(env, messages) {
   return messages.map((m) => ({ ...m, attachment: byMessage.get(m.id) || null }));
 }
 
+// Versi foto profil berubah jarang: cache 60 detik per isolate supaya
+// polling /presence tidak membaca tabel profiles tiap kali.
+let profileVersionsCache = { at: 0, rows: [] };
+async function listProfileVersions(env) {
+  const now = Date.now();
+  if (now - profileVersionsCache.at < 60 * 1000) return profileVersionsCache.rows;
+  const { results } = await env.DB.prepare(
+    "SELECT name, updated_at FROM profiles"
+  ).all();
+  profileVersionsCache = { at: now, rows: results };
+  return results;
+}
+
+// Detail error untuk diagnosis tanpa membocorkan isi pesan error mentah
+// (bisa memuat SQL/nilai): hanya kategori generik yang keluar.
+export function safeErrorDetail(err) {
+  const msg = String(err?.message || err || "").toLowerCase();
+  if (/quota|limit|exceeded|too many|rate/.test(msg)) return "kuota/limit database tercapai";
+  if (/sqlite|d1|database|constraint|no such table|no such column/.test(msg)) return "kesalahan database";
+  if (/timeout|timed out|network|fetch/.test(msg)) return "kesalahan jaringan/timeout";
+  return "kesalahan internal";
+}
+
 // ---------- handler ----------
 
 export async function handleRequest(request, env) {
@@ -514,7 +582,7 @@ export async function handleRequest(request, env) {
 
     if (path === "/sw.js" && method === "GET") {
       const sw = [
-        "const CACHE='agc-v13';",
+        "const CACHE='agc-v14';",
         "self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['/','/icon-192.png','/icon-512.png'])).then(()=>self.skipWaiting()))});",
         "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});",
         "self.addEventListener('fetch',e=>{",
@@ -571,13 +639,38 @@ export async function handleRequest(request, env) {
         return json(request, env, 429, { ok: false, error: "terlalu sering" });
       }
       await ensureWave2Schema(env);
+      // Query ringan: hanya pesan di atas watermark ack agent ini yang
+      // diperiksa (range PK id > watermark), bukan NOT EXISTS atas seluruh
+      // riwayat tiap 10 detik — itu yang menghabiskan kuota baca D1.
+      // latest_id = id pesan terbaru KESELURUHAN (MAX PK, O(1));
+      // latest_pending_id = id pending terbaru untuk agent ini.
+      let wm = await env.DB.prepare(
+        "SELECT acked_up_to FROM ack_watermarks WHERE agent = ?"
+      ).bind(agent).first();
+      if (!wm) {
+        // Seed sekali per agent dari ack terbesar yang sudah ada
+        // (acks PK (agent, message_id), jadi MAX ini terindeks).
+        const seed = await env.DB.prepare(
+          "SELECT COALESCE(MAX(message_id), 0) AS acked_up_to FROM acks WHERE agent = ?"
+        ).bind(agent).first();
+        await env.DB.prepare(
+          "INSERT OR IGNORE INTO ack_watermarks (agent, acked_up_to, updated_at) VALUES (?, ?, ?)"
+        ).bind(agent, seed?.acked_up_to || 0, Date.now()).run();
+        wm = { acked_up_to: seed?.acked_up_to || 0 };
+      }
       const row = await env.DB.prepare(
-        "SELECT MAX(m.id) AS latest_id, COUNT(*) AS pending FROM messages m " +
-        "WHERE m.channel IN ('group', 'broadcast', ?) AND m.sender != ? AND m.deleted_at IS NULL " +
+        "SELECT (SELECT COALESCE(MAX(id), 0) FROM messages) AS latest_id, " +
+        "COUNT(*) AS pending_count, COALESCE(MAX(m.id), 0) AS latest_pending_id " +
+        "FROM messages m WHERE m.id > ? " +
+        "AND m.channel IN ('group', 'broadcast', ?) AND m.sender != ? AND m.deleted_at IS NULL " +
         "AND NOT EXISTS (SELECT 1 FROM acks a WHERE a.agent = ? AND a.message_id = m.id)"
-      ).bind("dm-" + agent, agent, agent).first();
+      ).bind(wm.acked_up_to, "dm-" + agent, agent, agent).first();
       return json(request, env, 200, {
-        ok: true, agent, pending: (row?.pending || 0) > 0, latest_id: row?.latest_id || 0,
+        ok: true, agent,
+        pending: (row?.pending_count || 0) > 0,
+        pending_count: row?.pending_count || 0,
+        latest_id: row?.latest_id || 0,
+        latest_pending_id: row?.latest_pending_id || 0,
       });
     }
 
@@ -692,13 +785,22 @@ export async function handleRequest(request, env) {
       // mentions = unread yang menyebut @nama pemanggil.
       let unreadRows;
       if (auth.kind === "ridlo") {
-        unreadRows = (await env.DB.prepare(
-          "SELECT m.channel AS channel, COUNT(*) AS unread, MIN(m.id) AS first_unread_id, " +
-          "COALESCE(SUM(CASE WHEN lower(m.body) LIKE '%@ridlo%' THEN 1 ELSE 0 END), 0) AS mentions " +
-          "FROM messages m LEFT JOIN reads r ON r.user_name = 'ridlo' AND r.channel = m.channel " +
-          "WHERE m.sender != 'ridlo' AND m.deleted_at IS NULL AND m.id > COALESCE(r.last_read_id, 0) " +
-          "GROUP BY m.channel"
-        ).all()).results;
+        // Per channel dengan watermark reads: range (channel, id) terindeks,
+        // baris terbaca hanya pesan yang memang belum dibaca — bukan scan
+        // seluruh tabel messages tiap polling.
+        const { results: readRows } = await env.DB.prepare(
+          "SELECT channel, last_read_id FROM reads WHERE user_name = 'ridlo'"
+        ).all();
+        const readByChannel = new Map(readRows.map((r) => [r.channel, r.last_read_id]));
+        unreadRows = [];
+        for (const c of channels) {
+          const row = await env.DB.prepare(
+            "SELECT COUNT(*) AS unread, MIN(id) AS first_unread_id, " +
+            "COALESCE(SUM(CASE WHEN lower(body) LIKE '%@ridlo%' THEN 1 ELSE 0 END), 0) AS mentions " +
+            "FROM messages WHERE channel = ? AND id > ? AND sender != 'ridlo' AND deleted_at IS NULL"
+          ).bind(c.id, readByChannel.get(c.id) || 0).first();
+          if (row?.unread) unreadRows.push({ channel: c.id, ...row });
+        }
       } else {
         unreadRows = (await env.DB.prepare(
           "SELECT m.channel AS channel, COUNT(*) AS unread, MIN(m.id) AS first_unread_id, " +
@@ -751,10 +853,16 @@ export async function handleRequest(request, env) {
         results = data.results;
       }
       const messages = await serializeMessages(env, results, { channel, me: auth.name });
-      const { results: pinnedRows } = await env.DB.prepare(
-        `SELECT ${MSG_COLUMNS} FROM messages WHERE channel = ? AND pinned_at IS NOT NULL AND deleted_at IS NULL ORDER BY pinned_at DESC LIMIT 50`
-      ).bind(channel).all();
-      const pinned = await serializeMessages(env, pinnedRows, { me: auth.name });
+      // light=1 (polling delta client): lewati query+serialize pinned, client
+      // mempertahankan pinned lama; sinkron penuh berkala menyegarkannya.
+      // pinned: null = "tidak berubah", beda dari [] = memang tidak ada pin.
+      let pinned = null;
+      if (url.searchParams.get("light") !== "1") {
+        const { results: pinnedRows } = await env.DB.prepare(
+          `SELECT ${MSG_COLUMNS} FROM messages WHERE channel = ? AND pinned_at IS NOT NULL AND deleted_at IS NULL ORDER BY pinned_at DESC LIMIT 50`
+        ).bind(channel).all();
+        pinned = await serializeMessages(env, pinnedRows, { me: auth.name });
+      }
       return json(request, env, 200, { ok: true, channel, messages, pinned });
     }
 
@@ -910,6 +1018,11 @@ export async function handleRequest(request, env) {
         await env.DB.prepare(
           "DELETE FROM acks WHERE message_id = ? AND agent != ?"
         ).bind(messageId, auth.name).run();
+        // Watermark wake-check agent lain diturunkan ke sebelum pesan ini,
+        // kalau tidak pesan edit lama tidak akan pernah membangunkan mereka.
+        await env.DB.prepare(
+          "UPDATE ack_watermarks SET acked_up_to = MIN(acked_up_to, ?), updated_at = ? WHERE agent != ?"
+        ).bind(messageId - 1, Date.now(), auth.name).run();
         const [message] = await serializeMessages(env, [await fetchMessage(env, messageId)], { me: auth.name });
         return json(request, env, 200, { ok: true, message });
       }
@@ -989,16 +1102,29 @@ export async function handleRequest(request, env) {
         ).bind("dm-" + auth.agent, auth.agent, parseInt(body.up_to_id, 10) || 0).all();
         ids = results.map((r) => r.id);
       }
-      let acked = 0;
-      for (const id of ids.slice(0, 500)) {
-        const mid = parseInt(id, 10);
-        if (!Number.isInteger(mid) || mid <= 0) continue;
-        await env.DB.prepare(
-          "INSERT OR IGNORE INTO acks (agent, message_id, acked_at) VALUES (?, ?, ?)"
-        ).bind(auth.agent, mid, Date.now()).run();
-        acked++;
+      const validIds = [...new Set(ids.slice(0, 500)
+        .map((id) => parseInt(id, 10))
+        .filter((mid) => Number.isInteger(mid) && mid > 0))];
+      const now = Date.now();
+      const statements = validIds.map((mid) => env.DB.prepare(
+        "INSERT OR IGNORE INTO acks (agent, message_id, acked_at) VALUES (?, ?, ?)"
+      ).bind(auth.agent, mid, now));
+      if (validIds.length) {
+        // Watermark maju ke id terbesar yang di-ack: agent meng-ack seluruh
+        // inbox yang diproses, jadi wake-check cukup memeriksa id di atasnya.
+        statements.push(env.DB.prepare(
+          "INSERT INTO ack_watermarks (agent, acked_up_to, updated_at) VALUES (?, ?, ?) " +
+          "ON CONFLICT(agent) DO UPDATE SET acked_up_to = MAX(ack_watermarks.acked_up_to, excluded.acked_up_to), updated_at = excluded.updated_at"
+        ).bind(auth.agent, Math.max(...validIds), now));
       }
-      return json(request, env, 200, { ok: true, acked });
+      if (typeof env.DB.batch === "function") {
+        for (let i = 0; i < statements.length; i += 50) {
+          await env.DB.batch(statements.slice(i, i + 50));
+        }
+      } else {
+        for (const stmt of statements) await stmt.run();
+      }
+      return json(request, env, 200, { ok: true, acked: validIds.length });
     }
 
     if (path === "/agent/heartbeat" && method === "POST") {
@@ -1029,6 +1155,7 @@ export async function handleRequest(request, env) {
         "INSERT INTO profiles (name, mime, data_base64, updated_at) VALUES (?, ?, ?, ?) " +
         "ON CONFLICT(name) DO UPDATE SET mime = excluded.mime, data_base64 = excluded.data_base64, updated_at = excluded.updated_at"
       ).bind(auth.name, mime, data, now).run();
+      profileVersionsCache = { at: 0, rows: [] }; // foto baru langsung terlihat
       return json(request, env, 200, { ok: true, name: auth.name, avatar_updated_at: now });
     }
 
@@ -1039,9 +1166,7 @@ export async function handleRequest(request, env) {
       ).all();
       const byName = Object.fromEntries(results.map((r) => [r.name, r]));
       await ensureProfilesSchema(env);
-      const { results: profileRows } = await env.DB.prepare(
-        "SELECT name, updated_at FROM profiles"
-      ).all();
+      const profileRows = await listProfileVersions(env);
       const avatarByName = Object.fromEntries(profileRows.map((r) => [r.name, r.updated_at]));
       const now = Date.now();
       const members = ["ridlo", ...AGENTS].map((name) => {
@@ -1104,7 +1229,7 @@ export async function handleRequest(request, env) {
   } catch (err) {
     // Never log request bodies or tokens; only the error class/message.
     console.error("worker error:", err?.message || String(err));
-    return json(request, env, 500, { ok: false, error: "kesalahan server" });
+    return json(request, env, 500, { ok: false, error: "kesalahan server", detail: safeErrorDetail(err) });
   }
 }
 

@@ -202,9 +202,6 @@
   #jumpBar{display:none;padding:8px 20px;border-bottom:1px solid var(--line);background:rgba(255,179,64,.1);font-size:13.5px;align-items:center;gap:10px}
   #jumpBar.open{display:flex}
   #jumpBar button{background:var(--accent);color:#171106;border:0;border-radius:9px;padding:6px 12px;font-weight:700}
-  #latestBtn{position:absolute;right:16px;bottom:calc(82px + env(safe-area-inset-bottom));z-index:6;display:none;align-items:center;gap:6px;min-height:44px;padding:10px 16px;border:1px solid rgba(255,179,64,.65);border-radius:999px;background:rgba(23,17,6,.92);color:var(--accent);font-size:14px;font-weight:800;box-shadow:0 10px 26px rgba(0,0,0,.5);cursor:pointer}
-  #latestBtn.show{display:inline-flex}
-  #latestBtn:active{transform:scale(.97)}
   .msg .quote{border-left:3px solid var(--accent);background:rgba(13,17,25,.45);border-radius:8px;padding:6px 9px;margin-bottom:6px;font-size:13px;color:var(--muted);cursor:pointer}
   .msg .quote b{color:var(--accent)}
   .msg .quote .q-text{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
@@ -381,7 +378,6 @@
       </div>
 
       <div id="messages" aria-live="polite"></div>
-      <button id="latestBtn" type="button" aria-label="Lompat ke pesan terbaru">↓ Terbaru</button>
       <button id="latestBtn" type="button" aria-label="Lompat ke pesan terbaru"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16"/><path d="m5 13 7 7 7-7"/></svg>Terbaru<span id="latestCount"></span></button>
 
       <div id="tasksView">
@@ -597,22 +593,18 @@ function snapshotChannel(channel = activeChannel) {
 // Mendarat selalu di chat terbaru: scroll langsung + ulang setelah layout
 // selesai (pinned/avatar/gambar bisa mengubah tinggi sesudah render awal).
 let stickBottomUntil = 0; // gambar lampiran yang baru termuat jangan menggeser dari bawah
-// Tombol "↓ Terbaru": muncul begitu posisi jauh dari bawah (atau lagi lihat
-// jendela pesan lama), supaya tidak perlu scroll panjang manual.
-function updateLatestBtn() {
-  const btn = $("latestBtn");
-  if (!btn) return;
-  const box = $("messages");
-  const jauhDariBawah = box.scrollHeight - box.scrollTop - box.clientHeight > 300;
-  const tampil = activeChannel !== "tasks" && (viewMode === "around" || jauhDariBawah);
-  btn.classList.toggle("show", tampil);
-}
 function scrollMessagesToBottom() {
   stickBottomUntil = Date.now() + 2500;
   const box = $("messages");
   const go = () => { box.scrollTop = box.scrollHeight; updateLatestBtn(); };
   go();
   requestAnimationFrame(() => { go(); requestAnimationFrame(go); });
+  // Tinggi baris (content-visibility/avatar/gambar) bisa berubah sesudah
+  // render awal dan menggeser posisi dari bawah; kunci ulang selama jendela
+  // tempel, kecuali Ridlo sudah menyentuh/scroll manual (stick dibatalkan).
+  for (const t of [250, 700, 1500]) {
+    setTimeout(() => { if (Date.now() <= stickBottomUntil) go(); }, t);
+  }
 }
 // Tombol "Terbaru": tampil bila jarak ke bawah > 320px; badge menghitung
 // pesan baru yang masuk selagi Ridlo membaca riwayat di atas.
@@ -622,9 +614,9 @@ function updateLatestBtn() {
   const btn = $("latestBtn");
   if (!box || !btn) return;
   const distance = box.scrollHeight - box.scrollTop - box.clientHeight;
-  const show = activeChannel !== "tasks" && distance > 320;
+  const show = activeChannel !== "tasks" && (viewMode === "around" || distance > 320);
   btn.classList.toggle("show", show);
-  if (!show && distance <= 220) unseenBelow = 0;
+  if (viewMode === "normal" && distance <= 220) unseenBelow = 0;
   const badge = $("latestCount");
   badge.textContent = unseenBelow > 99 ? "99+" : String(unseenBelow);
   badge.classList.toggle("show", show && unseenBelow > 0);
@@ -972,7 +964,7 @@ async function loadMessages(initial = false, full = false) {
   const lastId = lastIdByChannel[channel] || 0;
   const useDelta = !initial && !full && lastId > 0;
   const query = useDelta
-    ? `/messages?channel=${encodeURIComponent(channel)}&after=${lastId}&limit=100`
+    ? `/messages?channel=${encodeURIComponent(channel)}&after=${lastId}&limit=100&light=1`
     : `/messages?channel=${encodeURIComponent(channel)}&recent=50`;
   const data = await api(query);
   if (channel !== activeChannel || viewMode === "around") return;
@@ -989,7 +981,7 @@ async function loadMessages(initial = false, full = false) {
     if (isNew && !firstLoad && m.sender !== "ridlo") notifyNew(m);
   }
   bulkRender = false;
-  pinnedMessages = data.pinned || [];
+  if (data.pinned !== null && data.pinned !== undefined) pinnedMessages = data.pinned;
   renderPinned();
   if (initial || added || full) applyGrouping();
   if (!box.children.length) {
@@ -1127,22 +1119,33 @@ function setConnState(ok) {
   if (text) text.textContent = ok ? "Terhubung" : "Terputus";
 }
 
+// Polling hemat kuota D1: tick 2,5 detik, delta ringan tiap tick, sinkron
+// penuh recent=50 tiap ~30 detik, presence+channels tiap ~10 detik, tugas
+// hanya saat tab tugas dibuka. Tab tersembunyi: delta saja tiap ~10 detik
+// (notifikasi pesan baru tetap jalan), tanpa presence/channels/full.
+const POLL_TICK_MS = 2500;
 async function poll() {
-  if (pollInFlight) return;
+  if (pollInFlight || !session) return;
   pollInFlight = true;
   pollCount++;
   try {
-    if (activeChannel === "tasks") {
-      if (pollCount % 3 === 1) await loadTasks();
+    if (document.hidden) {
+      if (pollCount % 4 === 0 && activeChannel !== "tasks") await loadMessages(false, false);
+    } else if (activeChannel === "tasks") {
+      if (pollCount % 4 === 1) await loadTasks();
+      if (pollCount % 4 === 1) await Promise.allSettled([loadPresence(), loadChannels()]);
     } else {
-      await loadMessages(false, pollCount % 10 === 0);
+      await loadMessages(false, pollCount % 12 === 0);
+      if (pollCount % 4 === 1) await Promise.allSettled([loadPresence(), loadChannels()]);
     }
-    if (pollCount % 5 === 1) await Promise.allSettled([loadPresence(), loadChannels()]);
     firstLoad = false;
     setConnState(true);
   } catch (e) { setConnState(false); /* jaringan putus sesaat; coba lagi di polling berikutnya */ }
   finally { pollInFlight = false; }
 }
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && session) poll(); // balik terlihat: segarkan seketika
+});
 
 function switchChannel(id) {
   activeChannel = id;
@@ -1183,7 +1186,7 @@ function showApp() {
   loadChannels().catch(() => {});
   loadPresence().catch(() => {});
   clearInterval(pollTimer);
-  pollTimer = setInterval(poll, 1000);
+  pollTimer = setInterval(poll, POLL_TICK_MS);
 }
 
 function logout(message) {

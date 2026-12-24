@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { pbkdf2Sync, randomBytes } from "node:crypto";
-import { handleRequest, sha256Hex, hashPassword, verifyPassword, isAllowedOrigin } from "../src/index.js";
+import { handleRequest, sha256Hex, hashPassword, verifyPassword, isAllowedOrigin, safeErrorDetail } from "../src/index.js";
 
 // --- Mock D1: implements only the statements src/index.js issues. ---
 function mockDb() {
-  const db = { settings: [], sessions: [], agent_tokens: [], messages: [], acks: [], presence: [], tasks: [], reads: [], attachments: [], attachment_chunks: [], reactions: [], profiles: [], seq: 0, attSeq: 0 };
+  const db = { settings: [], sessions: [], agent_tokens: [], messages: [], acks: [], presence: [], tasks: [], reads: [], attachments: [], attachment_chunks: [], reactions: [], profiles: [], ack_watermarks: [], seq: 0, attSeq: 0 };
   function stmt(sql) {
     let args = [];
     const s = {
@@ -263,6 +263,57 @@ function mockDb() {
           .sort((a, b) => a.idx - b.idx)
           .map((c) => ({ data: c.data }));
       }
+      if (q.startsWith("CREATE TABLE IF NOT EXISTS ack_watermarks")) return { meta: { changes: 0 } };
+      if (q.startsWith("SELECT acked_up_to FROM ack_watermarks")) {
+        return db.ack_watermarks.find((r) => r.agent === args[0]) || null;
+      }
+      if (q.startsWith("SELECT COALESCE(MAX(message_id), 0) AS acked_up_to FROM acks")) {
+        const ids = db.acks.filter((a) => a.agent === args[0]).map((a) => a.message_id);
+        return { acked_up_to: ids.length ? Math.max(...ids) : 0 };
+      }
+      if (q.startsWith("INSERT OR IGNORE INTO ack_watermarks")) {
+        if (!db.ack_watermarks.some((r) => r.agent === args[0])) {
+          db.ack_watermarks.push({ agent: args[0], acked_up_to: args[1], updated_at: args[2] });
+        }
+        return { meta: { changes: 1 } };
+      }
+      if (q.startsWith("INSERT INTO ack_watermarks")) {
+        const i = db.ack_watermarks.findIndex((r) => r.agent === args[0]);
+        if (i >= 0) {
+          db.ack_watermarks[i].acked_up_to = Math.max(db.ack_watermarks[i].acked_up_to, args[1]);
+          db.ack_watermarks[i].updated_at = args[2];
+        } else db.ack_watermarks.push({ agent: args[0], acked_up_to: args[1], updated_at: args[2] });
+        return { meta: { changes: 1 } };
+      }
+      if (q.startsWith("UPDATE ack_watermarks SET acked_up_to = MIN")) {
+        for (const r of db.ack_watermarks) {
+          if (r.agent !== args[2]) { r.acked_up_to = Math.min(r.acked_up_to, args[0]); r.updated_at = args[1]; }
+        }
+        return { meta: { changes: 1 } };
+      }
+      if (q.startsWith("SELECT (SELECT COALESCE(MAX(id), 0) FROM messages) AS latest_id")) {
+        const [watermark, dm, agent] = args;
+        const pending = db.messages.filter((m) => m.id > watermark &&
+          ["group", "broadcast", dm].includes(m.channel) && m.sender !== agent && !m.deleted_at &&
+          !db.acks.some((a) => a.agent === agent && a.message_id === m.id));
+        return {
+          latest_id: db.messages.length ? Math.max(...db.messages.map((m) => m.id)) : 0,
+          pending_count: pending.length,
+          latest_pending_id: pending.length ? Math.max(...pending.map((m) => m.id)) : 0,
+        };
+      }
+      if (q.startsWith("SELECT channel, last_read_id FROM reads")) {
+        return db.reads.filter((r) => r.user_name === "ridlo");
+      }
+      if (q.startsWith("SELECT COUNT(*) AS unread")) {
+        const rows = db.messages.filter((m) => m.channel === args[0] && m.id > args[1] &&
+          m.sender !== "ridlo" && !m.deleted_at);
+        return {
+          unread: rows.length,
+          first_unread_id: rows.length ? Math.min(...rows.map((m) => m.id)) : null,
+          mentions: rows.filter((m) => m.body.toLowerCase().includes("@ridlo")).length,
+        };
+      }
       throw new Error("mock D1: SQL tidak dikenal: " + q);
     }
     return s;
@@ -282,8 +333,9 @@ function makeEnv({ withSecret = true } = {}) {
   };
 }
 
-function req(path, { method = "GET", token, body, origin } = {}) {
+function req(path, { method = "GET", token, body, origin, ip } = {}) {
   const headers = {};
+  if (ip) headers["CF-Connecting-IP"] = ip;
   if (token) headers.Authorization = "Bearer " + token;
   if (origin) headers.Origin = origin;
   if (body) headers["Content-Type"] = "application/json";
@@ -862,7 +914,96 @@ test("paket P0 performa+tema: optimistic, cache channel, polling delta, SW stale
   assert.match(html, /id="latestBtn"/);
   assert.match(html, /updateLatestBtn/);
   assert.match(html, /unseenBelow/);
-  assert.match(sw, /agc-v13/);
+  assert.match(sw, /agc-v14/);
   // Stale-while-revalidate: cache dulu, jaringan memperbarui di belakang.
   assert.match(sw, /return cached\|\|net/);
+});
+
+
+test("hemat kuota: wake-check watermark, latest_id keseluruhan, edit membangunkan lagi", async () => {
+  const env = makeEnv();
+  let res = await handleRequest(req("/auth/login", { ip: "10.9.0.1", method: "POST", body: { password: "password-tes-kuat" } }), env);
+  const { token: session } = await res.json();
+  res = await handleRequest(req("/admin/pairing-tokens", { ip: "10.9.0.1", method: "POST", token: session, body: { agent: "dabii" } }), env);
+  const { token: dabiiToken } = await res.json();
+
+  await handleRequest(req("/messages", { ip: "10.9.0.1", method: "POST", token: session, body: { channel: "group", body: "halo dabii" } }), env);
+  res = await handleRequest(req("/wake-check?agent=dabii", { ip: "10.9.0.1", ip: "10.9.0.1" }), env);
+  let wake = await res.json();
+  assert.equal(wake.pending, true);
+  assert.equal(wake.pending_count, 1);
+  assert.equal(wake.latest_id, 1);
+  assert.equal(wake.latest_pending_id, 1);
+
+  // Ack memajukan watermark: wake-check berikutnya bersih.
+  await handleRequest(req("/agent/ack", { ip: "10.9.0.1", method: "POST", token: dabiiToken, body: { message_ids: [1] } }), env);
+  assert.equal(env.DB._data.ack_watermarks.find((r) => r.agent === "dabii").acked_up_to, 1);
+  res = await handleRequest(req("/wake-check?agent=dabii", { ip: "10.9.0.1", ip: "10.9.0.1" }), env);
+  wake = await res.json();
+  assert.equal(wake.pending, false);
+  assert.equal(wake.pending_count, 0);
+  assert.equal(wake.latest_id, 1);
+  assert.equal(wake.latest_pending_id, 0);
+
+  // Pesan sendiri + DM agent lain menaikkan latest_id keseluruhan,
+  // tapi tidak jadi pending buat dabii.
+  await handleRequest(req("/messages", { ip: "10.9.0.1", method: "POST", token: dabiiToken, body: { channel: "group", body: "siap" } }), env);
+  await handleRequest(req("/messages", { ip: "10.9.0.1", method: "POST", token: session, body: { channel: "dm-duroo", body: "buat duroo" } }), env);
+  res = await handleRequest(req("/wake-check?agent=dabii", { ip: "10.9.0.1", ip: "10.9.0.1" }), env);
+  wake = await res.json();
+  assert.equal(wake.latest_id, 3);
+  assert.equal(wake.pending, false);
+  assert.equal(wake.pending_count, 0);
+
+  // Edit pesan lama mencabut ack + menurunkan watermark: pending lagi.
+  await handleRequest(req("/messages/1", { ip: "10.9.0.1", method: "PATCH", token: session, body: { body: "halo dabii, revisi" } }), env);
+  res = await handleRequest(req("/wake-check?agent=dabii", { ip: "10.9.0.1", ip: "10.9.0.1" }), env);
+  wake = await res.json();
+  assert.equal(wake.pending, true);
+  assert.equal(wake.pending_count, 1);
+  assert.equal(wake.latest_pending_id, 1);
+  assert.equal(wake.latest_id, 3);
+});
+
+test("hemat kuota: touchPresence di-throttle, perubahan activity langsung ditulis", async () => {
+  const env = makeEnv();
+  let res = await handleRequest(req("/auth/login", { ip: "10.9.0.2", method: "POST", body: { password: "password-tes-kuat" } }), env);
+  const { token: session } = await res.json();
+  res = await handleRequest(req("/admin/pairing-tokens", { ip: "10.9.0.2", method: "POST", token: session, body: { agent: "dorii" } }), env);
+  const { token: doriiToken } = await res.json();
+
+  let presenceWrites = 0;
+  const originalPrepare = env.DB.prepare;
+  env.DB.prepare = (sql) => {
+    if (sql.startsWith("INSERT INTO presence")) presenceWrites++;
+    return originalPrepare(sql);
+  };
+  const beat = (body) => handleRequest(req("/agent/heartbeat", { ip: "10.9.0.2", method: "POST", token: doriiToken, body }), env);
+  await beat({ status: "online", activity: "uji throttle unik" });
+  const afterFirst = presenceWrites;
+  for (let i = 0; i < 5; i++) await beat({ status: "online", activity: "uji throttle unik" });
+  assert.equal(presenceWrites, afterFirst); // 5 heartbeat sama: nol tulis tambahan
+  await beat({ status: "sibuk", activity: "uji throttle unik" });
+  assert.equal(presenceWrites, afterFirst + 1); // status berubah: langsung tulis
+});
+
+test("hemat kuota: delta light melewati pinned, sinkron penuh tetap membawa pinned", async () => {
+  const env = makeEnv();
+  let res = await handleRequest(req("/auth/login", { ip: "10.9.0.3", method: "POST", body: { password: "password-tes-kuat" } }), env);
+  const { token: session } = await res.json();
+  await handleRequest(req("/messages", { ip: "10.9.0.3", method: "POST", token: session, body: { channel: "group", body: "pesan pin" } }), env);
+  await handleRequest(req("/messages/1/pin", { ip: "10.9.0.3", method: "POST", token: session, body: { pinned: true } }), env);
+
+  res = await handleRequest(req("/messages?channel=group&after=1&light=1", { ip: "10.9.0.3", token: session }), env);
+  let data = await res.json();
+  assert.equal(data.pinned, null); // null = tidak berubah, client pertahankan lama
+  res = await handleRequest(req("/messages?channel=group&recent=50", { ip: "10.9.0.3", token: session }), env);
+  data = await res.json();
+  assert.equal(data.pinned.length, 1);
+});
+
+test("detail error 500 generik, tidak membocorkan pesan mentah", () => {
+  assert.equal(safeErrorDetail(new Error("D1_ERROR: exceeded daily quota")), "kuota/limit database tercapai");
+  assert.equal(safeErrorDetail(new Error("no such table: rahasia")), "kesalahan database");
+  assert.equal(safeErrorDetail(new Error("token abc123 bocor")), "kesalahan internal");
 });

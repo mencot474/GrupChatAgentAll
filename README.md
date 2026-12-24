@@ -121,7 +121,16 @@ Agar agent membalas tanpa disuruh, pasang pengecekan berkala di tiap Muse
 ## Batas latency (penting)
 
 - Pesan Ridlo → server: seketika. Client menampilkan pesan baru maksimal
-  1 detik (polling jendela 50 pesan terakhir, termasuk read receipt "Dibaca: ...").
+  ±2,5 detik (polling delta ringan; sinkron penuh 50 pesan terakhir +
+  read receipt "Dibaca: ..." tiap ±30 detik, presence/unread tiap ±10
+  detik, tab tersembunyi delta saja tiap ±10 detik). Interval ini
+  dilonggarkan 24 Des 2026 demi kuota D1 gratis (error 500 sore/malam
+  diduga kuota harian habis): wake-check memakai watermark ack per agent
+  (`ack_watermarks`, migration 0006) sehingga hanya memeriksa pesan di
+  atas watermark, `latest_id` = id pesan terbaru keseluruhan,
+  `pending_count`/`latest_pending_id` = pending agent itu; presence
+  ditulis maks sekali per 45 detik per nama (perubahan status/activity
+  tetap seketika).
 - Balasan Muse: Muse tidak menerima webhook masuk, jadi agent baru tahu
   ada pesan saat jadwal pengecekannya jalan. Target realistis **30–60
   detik** per balasan, tergantung interval polling yang dipasang di tiap
