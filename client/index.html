@@ -172,6 +172,18 @@
   .msg .att-file .fico svg{width:22px;height:22px}
   .msg .att-file .fname{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;font-weight:600}
   .msg .att-file small{color:var(--muted)}
+  .msg .att-video{display:block;width:min(420px,100%);max-height:360px;border-radius:10px;background:#000}
+  .msg .att-audio{display:block;width:min(340px,100%)}
+  .msg-body + .att-video,.msg-body + .att-audio{margin-top:6px}
+  .att-bar{display:flex;align-items:center;gap:8px;margin-top:5px;font-size:12px;color:var(--muted);max-width:100%}
+  .att-bar .fname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .att-dl{flex:none;background:rgba(13,17,25,.55);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer}
+  .att-dl:hover{border-color:var(--accent)}
+  #previewModal .modal-card{max-width:720px}
+  #previewBody img,#previewBody video{display:block;max-width:100%;max-height:70dvh;margin:0 auto;border-radius:10px;background:#000}
+  #previewBody audio{width:100%}
+  #previewBody pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--text);-webkit-user-select:text;user-select:text}
+  #previewTitle{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
   /* gelombang 2A */
   .chan .chan-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -250,7 +262,7 @@
   .badge.selesai{color:var(--green)}
 
   /* modal umum: kepala + kaki tetap, tengah yang scroll */
-  #bgModal,#pairModal,#passwordModal{display:none;position:fixed;inset:0;background:rgba(4,6,10,.6);align-items:center;justify-content:center;padding:14px;z-index:20}
+  #bgModal,#pairModal,#passwordModal,#previewModal{display:none;position:fixed;inset:0;background:rgba(4,6,10,.6);align-items:center;justify-content:center;padding:14px;z-index:20}
   #bgModal{background:rgba(4,6,10,.26);align-items:flex-end;padding:10px}
   #bgModal .modal-card{max-width:560px;max-height:min(68dvh,calc(100dvh - 20px));background:rgba(17,21,31,.95);backdrop-filter:blur(12px)}
   .modal-card{width:100%;max-width:520px;background:var(--panel);border:1px solid var(--line);border-radius:20px;max-height:calc(100dvh - 28px);display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow)}
@@ -412,6 +424,20 @@
     </main>
   </div>
 </section>
+
+<div id="previewModal" role="dialog" aria-modal="true" aria-labelledby="previewTitle">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 id="previewTitle">Pratinjau file</h2>
+      <button class="modal-x" type="button" id="previewCloseBtn" aria-label="Tutup">✕</button>
+    </div>
+    <div class="modal-body" id="previewBody"></div>
+    <div class="modal-foot" style="display:flex;gap:10px">
+      <button class="btn-ghost modal-close" id="previewDownloadBtn" type="button">Unduh file</button>
+      <button class="btn-ghost modal-close" id="previewCloseBtn2" type="button">Tutup</button>
+    </div>
+  </div>
+</div>
 
 <div id="bgModal" role="dialog" aria-modal="true" aria-labelledby="bgTitle">
   <div class="modal-card">
@@ -750,11 +776,39 @@ function fmtSize(bytes) {
   return (bytes / 1024 / 1024).toFixed(1).replace(".", ",") + " MB";
 }
 
+const TEXT_EXTS = new Set(["txt","md","markdown","json","csv","tsv","log","js","mjs","ts","py","html","htm","css","xml","yml","yaml","toml","ini","sh","sql","svg"]);
+function attKind(att) {
+  const mime = String(att.mime || "").toLowerCase();
+  const ext = String(att.name || "").split(".").pop().toLowerCase();
+  if (mime.startsWith("image/") && mime !== "image/svg+xml") return "image";
+  if (mime.startsWith("video/")) return "video";
+  if (mime.startsWith("audio/")) return "audio";
+  if (mime.startsWith("text/") || mime === "application/json" || mime === "application/xml" || TEXT_EXTS.has(ext)) return "text";
+  return "file";
+}
+function attBarHtml(att) {
+  return `<div class="att-bar"><span class="fname">${esc(att.name)}</span><span>${fmtSize(att.size)}</span><button type="button" class="att-dl" data-att-download="${att.id}" data-att-name="${esc(att.name)}">Unduh</button></div>`;
+}
 function attachmentHtml(m) {
   const att = m.attachment;
   if (!att) return "";
-  if (String(att.mime || "").startsWith("image/")) {
-    return `<img class="att-img" data-att-img="${att.id}" alt="${esc(att.name)}" title="${esc(att.name)} (${fmtSize(att.size)}) — klik untuk buka ukuran penuh">`;
+  const kind = attKind(att);
+  // Pratinjau langsung di bubble: gambar tampil, video/audio bisa diputar,
+  // teks klik untuk lihat isi. Unduh tetap ada sebagai tombol terpisah.
+  if (kind === "image") {
+    return `<img class="att-img" data-att-img="${att.id}" data-att-name="${esc(att.name)}" alt="${esc(att.name)}" title="${esc(att.name)} (${fmtSize(att.size)}) — klik untuk lihat ukuran penuh">` + attBarHtml(att);
+  }
+  if (kind === "video") {
+    return `<video class="att-video" data-att-media="${att.id}" controls playsinline preload="metadata"></video>` + attBarHtml(att);
+  }
+  if (kind === "audio") {
+    return `<audio class="att-audio" data-att-media="${att.id}" controls preload="metadata"></audio>` + attBarHtml(att);
+  }
+  if (kind === "text") {
+    return `<button type="button" class="att-file" data-att-preview="${att.id}" data-att-name="${esc(att.name)}">
+    <span class="fico">${ICO.file}</span>
+    <span><span class="fname">${esc(att.name)}</span><small>${fmtSize(att.size)} · klik untuk lihat isi</small></span>
+  </button>` + attBarHtml(att);
   }
   return `<button type="button" class="att-file" data-att-file="${att.id}" data-att-name="${esc(att.name)}">
     <span class="fico">${ICO.file}</span>
@@ -835,6 +889,62 @@ async function fetchAttachmentUrl(id) {
   return url;
 }
 
+async function downloadAttachment(id, name) {
+  const url = await fetchAttachmentUrl(id);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name || "file";
+  a.click();
+}
+
+let previewAtt = null; // {id, name} yang sedang dipratinjau
+function closePreview() {
+  $("previewModal").style.display = "none";
+  $("previewBody").innerHTML = ""; // hentikan video/audio pratinjau
+  previewAtt = null;
+}
+async function openPreview(id, name, kind) {
+  previewAtt = { id, name };
+  $("previewTitle").textContent = name || "Pratinjau file";
+  const body = $("previewBody");
+  body.innerHTML = "<p>Memuat…</p>";
+  $("previewModal").style.display = "flex";
+  try {
+    const url = await fetchAttachmentUrl(id);
+    if (!previewAtt || previewAtt.id !== id) return; // sudah ditutup/diganti
+    body.innerHTML = "";
+    if (kind === "text") {
+      const pre = document.createElement("pre");
+      pre.textContent = await (await fetch(url)).text(); // teks polos, HTML tidak dieksekusi
+      body.appendChild(pre);
+    } else if (kind === "video" || kind === "audio") {
+      const el = document.createElement(kind);
+      el.src = url;
+      el.controls = true;
+      el.playsInline = true;
+      el.autoplay = true;
+      body.appendChild(el);
+    } else {
+      const img = document.createElement("img");
+      img.src = url;
+      img.alt = name || "";
+      body.appendChild(img);
+    }
+  } catch (e) {
+    body.innerHTML = "";
+    const p = document.createElement("p");
+    p.textContent = "Gagal memuat pratinjau: " + e.message;
+    body.appendChild(p);
+  }
+}
+$("previewCloseBtn").addEventListener("click", closePreview);
+$("previewCloseBtn2").addEventListener("click", closePreview);
+$("previewModal").addEventListener("click", (e) => { if (e.target === $("previewModal")) closePreview(); });
+$("previewDownloadBtn").addEventListener("click", async () => {
+  if (!previewAtt) return;
+  try { await downloadAttachment(previewAtt.id, previewAtt.name); } catch (e) { alert(e.message); }
+});
+
 function hydrateAttachments(root) {
   root.querySelectorAll("[data-att-img]").forEach(async (img) => {
     if (img.dataset.loaded) return;
@@ -844,20 +954,38 @@ function hydrateAttachments(root) {
         if (Date.now() < stickBottomUntil) scrollMessagesToBottom();
       }, { once: true });
       img.src = await fetchAttachmentUrl(img.dataset.attImg);
-      img.addEventListener("click", () => window.open(img.src, "_blank"));
+      img.addEventListener("click", () => openPreview(img.dataset.attImg, img.dataset.attName, "image"));
     } catch { img.alt = "Gambar gagal dimuat"; }
+  });
+  root.querySelectorAll("[data-att-media]").forEach(async (el) => {
+    if (el.dataset.loaded) return;
+    el.dataset.loaded = "1";
+    try {
+      el.addEventListener("loadedmetadata", () => {
+        if (Date.now() < stickBottomUntil) scrollMessagesToBottom();
+      }, { once: true });
+      el.src = await fetchAttachmentUrl(el.dataset.attMedia);
+    } catch { el.removeAttribute("controls"); }
+  });
+  root.querySelectorAll("[data-att-preview]").forEach((btn) => {
+    if (btn.dataset.bound) return;
+    btn.dataset.bound = "1";
+    btn.addEventListener("click", () => openPreview(btn.dataset.attPreview, btn.dataset.attName, "text"));
+  });
+  root.querySelectorAll("[data-att-download]").forEach((btn) => {
+    if (btn.dataset.bound) return;
+    btn.dataset.bound = "1";
+    btn.addEventListener("click", async () => {
+      try { await downloadAttachment(btn.dataset.attDownload, btn.dataset.attName); }
+      catch (e) { alert(e.message); }
+    });
   });
   root.querySelectorAll("[data-att-file]").forEach((btn) => {
     if (btn.dataset.bound) return;
     btn.dataset.bound = "1";
     btn.addEventListener("click", async () => {
-      try {
-        const url = await fetchAttachmentUrl(btn.dataset.attFile);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = btn.dataset.attName || "file";
-        a.click();
-      } catch (e) { alert(e.message); }
+      try { await downloadAttachment(btn.dataset.attFile, btn.dataset.attName); }
+      catch (e) { alert(e.message); }
     });
   });
 }
@@ -1959,6 +2087,7 @@ document.addEventListener("keydown", (e) => {
   $("bgModal").style.display = "none";
   closePairModal();
   $("passwordModal").style.display = "none";
+  closePreview();
 });
 document.querySelectorAll("[data-close]").forEach((el) =>
   el.addEventListener("click", () => {
